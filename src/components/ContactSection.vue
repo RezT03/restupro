@@ -1,20 +1,21 @@
 <script setup>
 import { computed } from 'vue'
-import { siteSettings, whatsappLink } from '../utils/settings'
+import { useSettings, whatsappLink } from '../utils/settings'
 
-const wa = computed(() => whatsappLink())
-const phoneList = computed(() => siteSettings.value.phones || [])
+const { settings } = useSettings()
+const wa = computed(() => whatsappLink(settings.value))
+const phoneList = computed(() => settings.value.phones || [])
 </script>
 
 <template>
   <section id="contact" class="contact">
     <div class="wrap contact__grid">
       <div class="contact__lead" v-reveal>
-        <p class="eyebrow contact__eyebrow">04 / Kontak</p>
-        <h2 class="h2">Ceritakan acara Anda.<br />Kami bantu siapkan alatnya.</h2>
+        <p class="eyebrow contact__eyebrow">05 / Kontak</p>
+        <h2 class="h2">Ceritakan acara Anda.<br />Kami bantu siapkan alat dan dekorasinya.</h2>
         <p>
-          Konsultasi awal tidak berbayar. Sebutkan tanggal dan lokasi acara, kami akan bantu
-          menyesuaikan perlengkapan yang dibutuhkan.
+          Konsultasi awal tidak berbayar. Sebutkan tanggal, lokasi, dan jenis acara—kami bantu
+          menyesuaikan perlengkapan, dekorasi custom, serta kebutuhan teknis di lokasi.
         </p>
         <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--light contact__cta">
           Chat via WhatsApp <span class="btn__arrow" aria-hidden="true">↗</span>
@@ -23,8 +24,19 @@ const phoneList = computed(() => siteSettings.value.phones || [])
 
       <div class="contact__details" v-reveal>
         <div class="contact__row">
+          <span class="contact__label">Workshop</span>
+          <a
+            :href="settings.mapsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="contact__value"
+          >
+            {{ settings.location }} <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <div class="contact__row">
           <span class="contact__label">Email</span>
-          <a :href="`mailto:${siteSettings.email}`" class="contact__value">{{ siteSettings.email }}</a>
+          <a :href="`mailto:${settings.email}`" class="contact__value">{{ settings.email }}</a>
         </div>
         <div v-for="phone in phoneList" :key="phone.number" class="contact__row">
           <span class="contact__label">{{ phone.label || 'Telepon' }}</span>
@@ -42,14 +54,19 @@ const phoneList = computed(() => siteSettings.value.phones || [])
           </a>
         </div>
         <div class="contact__row">
-          <span class="contact__label">Lokasi</span>
-          <a :href="siteSettings.mapsUrl" target="_blank" rel="noopener noreferrer" class="contact__value">
-            {{ siteSettings.location }} <span aria-hidden="true">↗</span>
+          <span class="contact__label">Google Maps</span>
+          <a
+            :href="settings.mapsUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="contact__value"
+          >
+            Petunjuk lokasi <span aria-hidden="true">↗</span>
           </a>
         </div>
-        <div v-if="siteSettings.socials?.length" class="contact__socials">
+        <div v-if="settings.socials?.length" class="contact__socials">
           <a
-            v-for="social in siteSettings.socials"
+            v-for="social in settings.socials"
             :key="social.url"
             :href="social.url"
             target="_blank"

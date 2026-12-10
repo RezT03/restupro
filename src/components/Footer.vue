@@ -2,26 +2,28 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { siteSettings, whatsappLink } from '../utils/settings'
+import { services } from '@/data/services'
+import { useSettings, whatsappLink } from '../utils/settings'
 
+const { settings } = useSettings()
 const year = new Date().getFullYear()
-const wa = computed(() => whatsappLink())
+const wa = computed(() => whatsappLink(settings.value))
 
-// Isi tautan di sini, atau lewat Panel Admin → Kontak → Media sosial.
-const SOCIAL_LINKS = {
-  instagram: 'https://www.instagram.com/',
-  tiktok: 'https://www.tiktok.com/',
-}
-
-const socialUrl = (keyword, domain) =>
-  siteSettings.value.socials?.find((item) => {
-    const platform = String(item.platform).toLowerCase()
-    const url = String(item.url).toLowerCase()
-    return platform.includes(keyword) || url.includes(domain)
-  })?.url || SOCIAL_LINKS[keyword]
-
-const instagramUrl = computed(() => socialUrl('instagram', 'instagram.com'))
-const tiktokUrl = computed(() => socialUrl('tiktok', 'tiktok.com'))
+const instagramUrl = computed(
+  () =>
+    settings.value.socials?.find((item) =>
+      `${item.platform} ${item.url}`.toLowerCase().includes('instagram'),
+    )?.url || 'https://www.instagram.com/restuprodctn',
+)
+const tiktokUrl = computed(
+  () =>
+    settings.value.socials?.find((item) =>
+      `${item.platform} ${item.url}`.toLowerCase().includes('tiktok'),
+    )?.url || 'https://www.tiktok.com/@restuprodctn',
+)
+const primaryPhone = computed(
+  () => settings.value.phones?.find((item) => item.whatsapp) || settings.value.phones?.[0] || null,
+)
 </script>
 
 <template>
@@ -29,15 +31,25 @@ const tiktokUrl = computed(() => socialUrl('tiktok', 'tiktok.com'))
     <div class="wrap">
       <div class="footer__top">
         <div class="footer__intro">
-          <p class="eyebrow footer__eyebrow">Restu Production</p>
-          <p class="footer__line">Acara berjalan lancar,<br />kami urus alatnya.</p>
+          <p class="eyebrow footer__eyebrow">Restu Production - All Event Solution</p>
+          <p class="footer__line">Acara berjalan lancar,<br />kami urus alat dan dekorasinya.</p>
+          <p class="footer__nap">
+            {{ settings.location }}<br />
+            <a v-if="primaryPhone" :href="`tel:${primaryPhone.number}`" class="footer__phone">{{
+              primaryPhone.display || primaryPhone.number
+            }}</a
+            ><br />
+            <a :href="settings.mapsUrl" target="_blank" rel="noopener noreferrer"
+              >Lihat di Google Maps ↗</a
+            >
+          </p>
           <div class="footer__socials">
             <a
               class="footer__social footer__social--ig"
               :href="instagramUrl"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Instagram Restu Production"
+              aria-label="Instagram Restu Production (@restuprodctn)"
             >
               <i class="fa-brands fa-instagram" aria-hidden="true"></i>
             </a>
@@ -46,7 +58,7 @@ const tiktokUrl = computed(() => socialUrl('tiktok', 'tiktok.com'))
               :href="tiktokUrl"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="TikTok Restu Production"
+              aria-label="TikTok Restu Production (@restuprodctn)"
             >
               <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
             </a>
@@ -57,30 +69,41 @@ const tiktokUrl = computed(() => socialUrl('tiktok', 'tiktok.com'))
           <div>
             <h3>Jelajahi</h3>
             <RouterLink to="/">Beranda</RouterLink>
+            <RouterLink to="/layanan">Layanan</RouterLink>
+            <RouterLink to="/wilayah">Jangkauan wilayah</RouterLink>
             <RouterLink to="/project">Proyek</RouterLink>
             <RouterLink to="/about">Tentang kami</RouterLink>
           </div>
           <div>
             <h3>Layanan</h3>
-            <RouterLink to="/#equipment">Sewa perlengkapan</RouterLink>
-            <RouterLink to="/#approach">Cara kerja</RouterLink>
-            <a href="https://e-invoice.restuproduction.com" target="_blank" rel="noopener noreferrer">
+            <RouterLink
+              v-for="service in services"
+              :key="service.slug"
+              :to="`/layanan/${service.slug}`"
+            >
+              {{ service.navLabel }}
+            </RouterLink>
+            <a
+              href="https://e-invoice.restuproduction.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Cek invoice ↗
             </a>
           </div>
           <div>
             <h3>Terhubung</h3>
-            <a v-for="item in siteSettings.socials" :key="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">
-              {{ item.platform }} ↗
-            </a>
             <a :href="wa" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+            <a :href="instagramUrl" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+            <a :href="tiktokUrl" target="_blank" rel="noopener noreferrer">TikTok ↗</a>
+            <a :href="`mailto:${settings.email}`">{{ settings.email }}</a>
           </div>
         </div>
       </div>
 
       <div class="footer__bottom">
-        <span>© {{ year }} Restu Production. Semua hak dilindungi.</span>
-        <span>{{ siteSettings.location }}</span>
+        <span>© {{ year }} PT Infinite Harmoni Creativa. Semua hak dilindungi.</span>
+        <span>Wonosobo · Jawa Tengah</span>
       </div>
     </div>
   </footer>

@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useSeo } from '@/utils/seo'
-import { loadSettings, whatsappLink } from '@/utils/settings'
+import { useSettings, whatsappLink } from '@/utils/settings'
 
 useSeo({
   title: 'Tentang Kami',
   description:
-    'Kenali Restu Production: penyedia perlengkapan event di Wonosobo yang mengutamakan alat terawat, tim yang siap di lokasi, dan proses yang transparan.',
+    'Kenali Restu Production: penyedia perlengkapan event dan dekorasi custom di Wonosobo yang mengutamakan alat terawat, tim siap di lokasi, dan proses transparan.',
   path: '/about',
   structuredData: {
     '@context': 'https://schema.org',
@@ -17,8 +17,8 @@ useSeo({
   },
 })
 
-onMounted(() => loadSettings())
-const wa = computed(() => whatsappLink())
+const { settings } = useSettings()
+const wa = computed(() => whatsappLink(settings.value))
 </script>
 
 <template>
@@ -26,7 +26,9 @@ const wa = computed(() => whatsappLink())
     <header class="about__hero">
       <div class="wrap">
         <p class="eyebrow" v-reveal>Tentang kami</p>
-        <h1 class="display" v-reveal>Kami percaya acara yang baik dimulai dari persiapan yang rapi.</h1>
+        <h1 class="display" v-reveal>
+          Kami percaya acara yang baik dimulai dari persiapan yang rapi.
+        </h1>
       </div>
     </header>
 
@@ -37,13 +39,16 @@ const wa = computed(() => whatsappLink())
       </div>
       <div class="about__story-text" v-reveal>
         <p>
-          Kami adalah penyedia perlengkapan event yang berbasis di Wonosobo. Kami menangani kebutuhan
-          audio, lighting, panggung, LED screen, genset, barikade, tenda, kusri, dan perlengkapan event lainnya untuk berbagai jenis acara,
-          dari konser dan festival hingga seminar dan kegiatan perusahaan.
+          Kami adalah penyedia perlengkapan event dan dekorasi custom yang berbasis di Wonosobo,
+          Jawa Tengah. Kami menangani kebutuhan audio, lighting, panggung, LED screen, genset,
+          barikade, tenda, kursi, serta dekorasi panggung, backdrop, gate, dan booth untuk berbagai
+          jenis acara—dari konser dan festival hingga seminar, pernikahan, dan kegiatan perusahaan.
         </p>
         <p>
-          Pendekatan kami sederhana: pahami dulu kebutuhan acara, lalu siapkan alat yang memang
-          diperlukan. Tim kami menemani proses dari persiapan, setup di lokasi, sampai acara selesai.
+          Pendekatan kami sederhana: pahami dulu kebutuhan acara, lalu siapkan alat dan desain yang
+          memang diperlukan. Tim kami menemani proses dari persiapan, setup di lokasi, sampai acara
+          selesai, termasuk untuk acara di Banjarnegara, Purwokerto, Purbalingga, Kebumen,
+          Temanggung, Magelang, dan Purworejo.
         </p>
       </div>
     </section>
@@ -53,17 +58,24 @@ const wa = computed(() => whatsappLink())
         <article v-reveal>
           <span>01</span>
           <h3>Alat terawat</h3>
-          <p>Semua unit dirawat dan diuji sebelum dikirim, supaya tidak ada kejutan saat acara berlangsung.</p>
+          <p>
+            Semua unit dirawat dan diuji sebelum dikirim, supaya tidak ada kejutan saat acara
+            berlangsung.
+          </p>
         </article>
         <article v-reveal>
           <span>02</span>
           <h3>Harga jelas</h3>
-          <p>Kami sampaikan rincian biaya di awal. Tidak ada biaya tersembunyi setelah acara selesai.</p>
+          <p>
+            Kami sampaikan rincian biaya di awal. Tidak ada biaya tersembunyi setelah acara selesai.
+          </p>
         </article>
         <article v-reveal>
           <span>03</span>
           <h3>Tim di lokasi</h3>
-          <p>Operator kami datang bersama alat, memasang, dan siap membantu selama acara berjalan.</p>
+          <p>
+            Operator kami datang bersama alat, memasang, dan siap membantu selama acara berjalan.
+          </p>
         </article>
       </div>
     </section>

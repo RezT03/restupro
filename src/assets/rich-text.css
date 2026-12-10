@@ -1,0 +1,126 @@
+/* Isi proyek dari editor admin (v-html). Gaya harus global agar tetap
+   mengenai elemen anak yang dibuat dari HTML tersimpan. */
+.rich-text {
+  max-width: 68ch;
+  color: var(--ink-soft);
+  font-size: 1.02rem;
+  line-height: 1.9;
+}
+
+.rich-text > * + * {
+  margin-top: 1.15em;
+}
+
+.rich-text p {
+  margin: 0;
+}
+
+.rich-text h2,
+.rich-text h3,
+.rich-text h4 {
+  margin: 2em 0 0.6em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.rich-text h2 {
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+}
+
+.rich-text h3 {
+  font-size: clamp(1.15rem, 2vw, 1.35rem);
+}
+
+.rich-text h4 {
+  font-size: 1.05rem;
+}
+
+.rich-text ul,
+.rich-text ol {
+  margin: 0;
+  padding-left: 1.4rem;
+  list-style: disc;
+}
+
+.rich-text ol {
+  list-style: decimal;
+}
+
+.rich-text li {
+  margin-bottom: 0.35rem;
+}
+
+.rich-text li::marker {
+  color: var(--brand);
+}
+
+.rich-text strong,
+.rich-text b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.rich-text em,
+.rich-text i {
+  font-style: italic;
+}
+
+.rich-text u {
+  text-underline-offset: 2px;
+}
+
+.rich-text a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.2s ease;
+}
+
+.rich-text a:hover {
+  color: var(--brand-deep);
+}
+
+.rich-text blockquote {
+  margin: 0;
+  padding: 0.2rem 0 0.2rem 1.1rem;
+  border-left: 3px solid var(--brand);
+  color: var(--ink);
+  font-style: italic;
+}
+
+.rich-text hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.rich-text code {
+  padding: 0.12em 0.4em;
+  border-radius: 3px;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: 0.88em;
+}
+
+.rich-text pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.86rem;
+  line-height: 1.65;
+}
+
+.rich-text pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.rich-text img {
+  height: auto;
+  max-width: 100%;
+  border-radius: var(--radius);
+}

@@ -1,16 +1,20 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useAppState } from '../utils/app-state'
 import { publicApi } from '../utils/api'
 import ProjectCard from './ProjectCard.vue'
 
-const projects = ref([])
-const loading = ref(true)
+const appState = useAppState()
+const projects = ref(appState?.homeProjects || [])
+const loading = ref(appState?.homeProjects === null || appState?.homeProjects === undefined)
 
 onMounted(async () => {
+  if (appState?.homeProjects) return
   try {
     const data = await publicApi.projects({ limit: 3, featured: 'all' })
     projects.value = data.items || []
+    if (appState) appState.homeProjects = projects.value
   } catch {
     projects.value = []
   } finally {
@@ -24,10 +28,12 @@ onMounted(async () => {
     <div class="wrap">
       <div class="preview__head" v-reveal>
         <div>
-          <p class="eyebrow">03 / Proyek</p>
+          <p class="eyebrow">04 / Proyek</p>
           <h2 class="h2">Pekerjaan yang sudah kami handle.</h2>
         </div>
-        <RouterLink to="/project" class="text-link">Semua proyek <span aria-hidden="true">→</span></RouterLink>
+        <RouterLink to="/project" class="text-link"
+          >Semua proyek <span aria-hidden="true">→</span></RouterLink
+        >
       </div>
 
       <div v-if="loading" class="preview__grid" aria-label="Memuat proyek">
@@ -39,7 +45,12 @@ onMounted(async () => {
       </div>
 
       <div v-else-if="projects.length" class="preview__grid">
-        <ProjectCard v-for="(project, i) in projects" :key="project.id" :project="project" :index="i" />
+        <ProjectCard
+          v-for="(project, i) in projects"
+          :key="project.id"
+          :project="project"
+          :index="i"
+        />
       </div>
 
       <div v-else class="preview__empty" v-reveal>

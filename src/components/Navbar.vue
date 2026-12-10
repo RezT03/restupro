@@ -13,14 +13,18 @@ const SECTION_IDS = ['equipment', 'approach', 'project', 'contact']
 
 const links = [
   { label: 'Beranda', to: '/' },
+  { label: 'Layanan', to: { path: '/', hash: '#layanan'} },
+  { label: 'Wilayah', to: { path: '/', hash: '#area-layanan'} },
   { label: 'Perlengkapan', to: { path: '/', hash: '#equipment' } },
-  { label: 'Tentang', to: { path: '/', hash: '#approach' } },
   { label: 'Proyek', to: { path: '/', hash: '#project' } },
   { label: 'Kontak', to: { path: '/', hash: '#contact' } },
 ]
 
 const isActive = (to) => {
-  if (route.path !== '/') return typeof to === 'string' && route.path === to
+  if (route.path !== '/') {
+    if (typeof to !== 'string') return false
+    return to === '/' ? route.path === '/' : route.path.startsWith(to)
+  }
   if (typeof to === 'string') return to === '/' && activeSection.value === 'home'
   return activeSection.value === String(to.hash || '').replace('#', '')
 }
@@ -55,6 +59,11 @@ function activateTarget(to) {
   } else {
     activeSection.value = String(to.hash || '').replace('#', '') || 'home'
   }
+}
+
+function handleNavClick(to) {
+  activateTarget(to)
+  menuOpen.value = false
 }
 
 let frame
@@ -96,7 +105,12 @@ function toggleTheme() {
 <template>
   <header class="nav" :class="{ 'nav--scrolled': scrolled }">
     <div class="wrap nav__inner">
-      <RouterLink to="/" class="nav__brand" aria-label="Restu Production, ke beranda" @click="menuOpen = false">
+      <RouterLink
+        to="/"
+        class="nav__brand"
+        aria-label="Restu Production, ke beranda"
+        @click="menuOpen = false"
+      >
         <img src="/images/RESPRO LOGO-exc.svg" alt="Restu Production" width="126" height="43" />
       </RouterLink>
 
@@ -107,14 +121,14 @@ function toggleTheme() {
           :to="link.to"
           class="nav__link"
           :class="{ 'is-active': isActive(link.to) }"
-          @click="activateTarget(link.to); menuOpen = false"
+          @click="handleNavClick(link.to)"
         >
           {{ link.label }}
         </RouterLink>
         <RouterLink
           class="nav__link nav__link--cta"
           :to="{ path: '/', hash: '#contact' }"
-          @click="activateTarget({ path: '/', hash: '#contact' }); menuOpen = false"
+          @click="handleNavClick({ path: '/', hash: '#contact' })"
         >
           Konsultasi <span aria-hidden="true">↗</span>
         </RouterLink>

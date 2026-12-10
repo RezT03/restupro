@@ -44,7 +44,10 @@ export const reveal = {
       return
     }
 
-    fallbackTimers.set(el, window.setTimeout(() => show(el), FALLBACK_MS))
+    fallbackTimers.set(
+      el,
+      window.setTimeout(() => show(el), FALLBACK_MS),
+    )
     getObserver().observe(el)
   },
   unmounted(el) {

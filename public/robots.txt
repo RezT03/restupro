@@ -5,6 +5,8 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /data/
+Disallow: /server/
+Disallow: /ssr/
 Allow: /media/
 
 # Sitemap location

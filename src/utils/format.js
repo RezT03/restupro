@@ -20,5 +20,10 @@ export function formatBytes(bytes) {
 /** Hanya dipakai untuk menampilkan teks; Vue sudah escape secara default. */
 export function truncate(text, length = 120) {
   if (!text) return ''
-  return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text
+  // Isi proyek bisa berupa HTML dari editor; kartu hanya butuh teksnya.
+  const plain = String(text)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return plain.length > length ? `${plain.slice(0, length).trimEnd()}…` : plain
 }

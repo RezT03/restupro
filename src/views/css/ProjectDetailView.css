@@ -88,7 +88,6 @@
 }
 
 .detail__content {
-  white-space: pre-line;
   font-size: 1.02rem;
   line-height: 1.9;
   color: var(--ink-soft);

@@ -11,6 +11,7 @@ import { normalizeUploadError } from './upload.js'
 import publicRoutes from './routes/public.js'
 import authRoutes from './routes/auth.js'
 import adminRoutes from './routes/admin.js'
+import { renderSsr } from './ssr.js'
 
 const app = express()
 app.disable('x-powered-by')
@@ -41,7 +42,9 @@ app.use((req, res, next) => {
   parseJson(req, res, next)
 })
 app.use(originGuard)
-app.use(createRateLimiter({ prefix: 'api', windowMs: 15 * 60 * 1000, max: 400 }))
+// Rate limit hanya untuk API. Halaman SSR dan aset statis tidak boleh ikut
+// tertahan karena crawler memuat banyak URL + aset dalam satu waktu.
+app.use('/api', createRateLimiter({ prefix: 'api', windowMs: 15 * 60 * 1000, max: 400 }))
 
 app.use('/api', publicRoutes)
 app.use('/api/auth', authRoutes)
@@ -84,7 +87,16 @@ if (fs.existsSync(indexFile)) {
   /* Saat isi dist/ dibongkar langsung ke public_html/, static root = induk server/.
      Tutup akses ke source, env, dan dump database. */
   if (staticDir === PROJECT_ROOT) {
-    const blockedDirs = new Set(['server', 'node_modules', 'nodevenv', '.git', 'src', 'scripts', 'docs', 'e2e'])
+    const blockedDirs = new Set([
+      'server',
+      'node_modules',
+      'nodevenv',
+      '.git',
+      'src',
+      'scripts',
+      'docs',
+      'e2e',
+    ])
     app.use((req, res, next) => {
       let relative
       try {
@@ -106,8 +118,35 @@ if (fs.existsSync(indexFile)) {
     })
   }
 
+  // Bundle SSR hanya untuk proses Node; jangan pernah disajikan sebagai aset publik.
+  app.use('/ssr', (req, res) => res.status(404).end())
   app.use(express.static(staticDir, { index: false, maxAge: '1h' }))
-  app.get('*', (req, res) => res.sendFile(indexFile))
+  app.get(
+    '*',
+    asyncRoute(async (req, res, next) => {
+      // Hanya render HTML. Permintaan aset yang tidak ditemukan dibiarkan 404.
+      if (!req.accepts('html')) return next()
+
+      try {
+        const html = await renderSsr({
+          url: req.originalUrl || req.url,
+          staticDir,
+          templateFile: indexFile,
+        })
+        if (html) {
+          res.setHeader('Cache-Control', 'no-cache')
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          return res.send(html)
+        }
+      } catch (error) {
+        // SSR tidak boleh membuat situs mati; fallback ke shell SPA.
+        console.error('[ssr] Gagal merender halaman:', error)
+      }
+
+      res.setHeader('Cache-Control', 'no-cache')
+      return res.sendFile(indexFile)
+    }),
+  )
 } else {
   app.get('/', (req, res) => {
     res.json({
@@ -123,7 +162,8 @@ app.use((error, req, res, next) => {
   if (status >= 500) console.error('[server]', error)
   if (res.headersSent) return next(error)
   res.status(status).json({
-    error: status >= 500 ? 'Terjadi kesalahan pada server.' : normalized.message || 'Permintaan gagal.',
+    error:
+      status >= 500 ? 'Terjadi kesalahan pada server.' : normalized.message || 'Permintaan gagal.',
   })
 })
 

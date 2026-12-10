@@ -2,18 +2,24 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { publicApi } from '@/utils/api'
+import { useAppState } from '@/utils/app-state'
 import { formatDate } from '@/utils/format'
-import { loadSettings, whatsappLink } from '@/utils/settings'
-import { useSeo, absoluteUrl } from '@/utils/seo'
+import { useSettings, whatsappLink } from '@/utils/settings'
+import { useSeo, absoluteUrl, fitDescription } from '@/utils/seo'
 import MediaViewer from '@/components/MediaViewer.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import BlankThumbnail from '@/components/BlankThumbnail.vue'
 
 const route = useRoute()
-const project = ref(null)
-const related = ref([])
-const loading = ref(true)
-const notFound = ref(false)
+const appState = useAppState()
+const { settings } = useSettings()
+
+const initialProject =
+  appState?.project && appState.project.slug === String(route.params.slug) ? appState.project : null
+const project = ref(initialProject)
+const related = ref(initialProject ? appState?.relatedProjects || [] : [])
+const loading = ref(!initialProject && !appState?.projectMissing)
+const notFound = ref(Boolean(appState?.projectMissing) && !initialProject)
 const viewerIndex = ref(-1)
 
 // Informasi proyek: fixed setelah posisi aslinya tercapai, memudar sebelum footer.
@@ -78,12 +84,27 @@ const otherMedia = computed(() => project.value?.media || [])
 // Sampul kosong tidak diisi dengan gambar acak; placeholder ditampilkan di template.
 const cover = computed(() => project.value?.cover?.url || project.value?.cover || '')
 const wa = computed(() =>
-  whatsappLink(undefined, `Hai Restu Production, saya tertarik dengan proyek "${project.value?.title || ''}". Bisa saya konsultasikan kebutuhan serupa?`),
+  whatsappLink(
+    settings.value,
+    `Hai Restu Production, saya tertarik dengan proyek "${project.value?.title || ''}". Bisa saya konsultasikan kebutuhan serupa?`,
+  ),
 )
 
-function applySeo(item) {
-  const description = item.excerpt || item.content?.slice(0, 155) || ''
-  useSeo({
+useSeo(() => {
+  const item = project.value
+  const path = `/project/${route.params.slug || item?.slug || ''}`
+  if (!item) {
+    return {
+      title: loading.value ? 'Memuat proyek' : 'Proyek tidak ditemukan',
+      description:
+        'Dokumentasi proyek Restu Production di Wonosobo, termasuk konser, seminar, pameran, dan acara lainnya.',
+      path,
+      noindex: true,
+    }
+  }
+
+  const description = fitDescription(item.excerpt || item.content)
+  return {
     title: item.title,
     description,
     path: `/project/${item.slug}`,
@@ -101,8 +122,8 @@ function applySeo(item) {
       publisher: { '@id': 'https://restuproduction.com/#organization' },
       mainEntityOfPage: absoluteUrl(`/project/${item.slug}`),
     },
-  })
-}
+  }
+})
 
 async function load(slug) {
   loading.value = true
@@ -116,16 +137,21 @@ async function load(slug) {
   try {
     const data = await publicApi.project(slug)
     project.value = data.project
-    applySeo(data.project)
+    if (appState) {
+      appState.project = data.project
+      appState.projectMissing = false
+    }
     const list = await publicApi.projects({ limit: 20 })
     related.value = (list.items || []).filter((item) => item.id !== data.project.id).slice(0, 3)
+    if (appState) appState.relatedProjects = related.value
   } catch {
     notFound.value = true
-    useSeo({
-      title: 'Proyek tidak ditemukan',
-      path: `/project/${slug}`,
-      noindex: true,
-    })
+    project.value = null
+    if (appState) {
+      appState.project = null
+      appState.projectMissing = true
+      appState.relatedProjects = []
+    }
   } finally {
     loading.value = false
     nextTick(() => {
@@ -136,10 +162,13 @@ async function load(slug) {
 }
 
 onMounted(() => {
-  loadSettings()
   window.addEventListener('scroll', onAsideScroll, { passive: true })
   window.addEventListener('resize', onAsideResize, { passive: true })
-  load(route.params.slug)
+  if (!project.value && !notFound.value) load(route.params.slug)
+  nextTick(() => {
+    measureAside()
+    updateAside()
+  })
 })
 
 onBeforeUnmount(() => {
@@ -148,7 +177,14 @@ onBeforeUnmount(() => {
   if (asideFrame) cancelAnimationFrame(asideFrame)
 })
 
-watch(() => route.params.slug, (slug) => slug && load(slug))
+watch(
+  () => route.params.slug,
+  (slug) => {
+    if (!slug) return
+    if (project.value?.slug === slug) return
+    load(slug)
+  },
+)
 </script>
 
 <template>
@@ -170,14 +206,23 @@ watch(() => route.params.slug, (slug) => slug && load(slug))
       <header class="detail__header">
         <div class="wrap">
           <RouterLink to="/project" class="detail__back">← Semua proyek</RouterLink>
-          <p class="eyebrow">{{ project.category || 'Proyek' }}<span v-if="project.eventDate"> · {{ formatDate(project.eventDate) }}</span></p>
+          <p class="eyebrow">
+            {{ project.category || 'Proyek'
+            }}<span v-if="project.eventDate"> · {{ formatDate(project.eventDate) }}</span>
+          </p>
           <h1 class="display detail__title">{{ project.title }}</h1>
           <p v-if="project.excerpt" class="lead detail__excerpt">{{ project.excerpt }}</p>
         </div>
       </header>
 
       <div v-if="cover" class="wrap detail__cover">
-        <img :src="cover" :alt="project.cover?.alt || project.title" width="1400" height="800" decoding="async" />
+        <img
+          :src="cover"
+          :alt="project.cover?.alt || project.title"
+          width="1400"
+          height="800"
+          decoding="async"
+        />
       </div>
       <div v-else class="wrap detail__cover detail__cover--blank">
         <BlankThumbnail :label="`Belum ada sampul untuk ${project.title}`" />
@@ -185,7 +230,12 @@ watch(() => route.params.slug, (slug) => slug && load(slug))
 
       <div class="wrap detail__layout">
         <div class="detail__body">
-          <p class="detail__content">{{ project.content || project.excerpt }}</p>
+          <div
+            v-if="project.content"
+            class="detail__content rich-text"
+            v-html="project.content"
+          ></div>
+          <p v-else class="detail__content">{{ project.excerpt }}</p>
 
           <div v-if="gallery.length" class="detail__gallery">
             <h2>Dokumentasi</h2>
@@ -198,7 +248,14 @@ watch(() => route.params.slug, (slug) => slug && load(slug))
                 :aria-label="`Buka gambar ${i + 1}`"
                 @click="viewerIndex = i"
               >
-                <img :src="image.url" :alt="image.alt || project.title" loading="lazy" decoding="async" width="600" height="400" />
+                <img
+                  :src="image.url"
+                  :alt="image.alt || project.title"
+                  loading="lazy"
+                  decoding="async"
+                  width="600"
+                  height="400"
+                />
               </button>
             </div>
           </div>
@@ -208,7 +265,9 @@ watch(() => route.params.slug, (slug) => slug && load(slug))
             <ul>
               <li v-for="item in otherMedia" :key="item.id">
                 <a :href="item.url" target="_blank" rel="noopener noreferrer">
-                  <span class="detail__media-type">{{ item.type?.split('/')[1]?.toUpperCase() || 'FILE' }}</span>
+                  <span class="detail__media-type">{{
+                    item.type?.split('/')[1]?.toUpperCase() || 'FILE'
+                  }}</span>
                   {{ item.name || 'Unduh media' }} <span aria-hidden="true">↗</span>
                 </a>
               </li>
@@ -238,10 +297,22 @@ watch(() => route.params.slug, (slug) => slug && load(slug))
           >
             <h2>Informasi proyek</h2>
             <dl>
-              <div v-if="project.client"><dt>Klien</dt><dd>{{ project.client }}</dd></div>
-              <div v-if="project.location"><dt>Lokasi</dt><dd>{{ project.location }}</dd></div>
-              <div v-if="project.eventDate"><dt>Tanggal</dt><dd>{{ formatDate(project.eventDate) }}</dd></div>
-              <div><dt>Kategori</dt><dd>{{ project.category || 'Proyek' }}</dd></div>
+              <div v-if="project.client">
+                <dt>Klien</dt>
+                <dd>{{ project.client }}</dd>
+              </div>
+              <div v-if="project.location">
+                <dt>Lokasi</dt>
+                <dd>{{ project.location }}</dd>
+              </div>
+              <div v-if="project.eventDate">
+                <dt>Tanggal</dt>
+                <dd>{{ formatDate(project.eventDate) }}</dd>
+              </div>
+              <div>
+                <dt>Kategori</dt>
+                <dd>{{ project.category || 'Proyek' }}</dd>
+              </div>
             </dl>
           </aside>
         </div>

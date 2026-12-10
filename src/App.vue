@@ -3,12 +3,16 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
-import { loadSettings } from './utils/settings'
+import AppDialog from './components/AppDialog.vue'
+import { useSettings } from './utils/settings'
 
 const route = useRoute()
+const { load: loadSettings } = useSettings()
 const bare = computed(() => Boolean(route.meta.bare))
 const progress = ref(0)
 let ticking = false
+
+const onSettingsChanged = () => loadSettings(true)
 
 function updateProgress() {
   const height = document.documentElement.scrollHeight - window.innerHeight
@@ -49,6 +53,7 @@ watch(
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('restupro:settings-changed', onSettingsChanged)
   updateProgress()
   loadSettings()
   scrollToHash()
@@ -56,13 +61,18 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('restupro:settings-changed', onSettingsChanged)
   clearTimeout(hashTimer)
 })
 </script>
 
 <template>
   <a class="skip-link" href="#main">Lewati ke konten</a>
-  <div class="scroll-progress" :style="{ transform: `scaleX(${progress / 100})` }" aria-hidden="true" />
+  <div
+    class="scroll-progress"
+    :style="{ transform: `scaleX(${progress / 100})` }"
+    aria-hidden="true"
+  />
 
   <Navbar v-if="!bare" />
 
@@ -75,6 +85,8 @@ onUnmounted(() => {
   </main>
 
   <Footer v-if="!bare" />
+
+  <AppDialog />
 </template>
 
 <style scoped src="./App.css"></style>

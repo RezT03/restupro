@@ -31,11 +31,18 @@ const steps = [
           Prosesnya sederhana dan transparan. Anda tahu apa yang Anda dapat, kapan alat tiba, dan
           siapa yang bisa dihubungi.
         </p>
-        <RouterLink to="/about" class="text-link">Lebih tentang kami <span aria-hidden="true">→</span></RouterLink>
+        <RouterLink to="/about" class="text-link"
+          >Lebih tentang kami <span aria-hidden="true">→</span></RouterLink
+        >
       </div>
 
       <ol class="approach__list">
-        <li v-for="(step, i) in steps" :key="step.title" v-reveal :style="{ '--delay': `${i * 80}ms` }">
+        <li
+          v-for="(step, i) in steps"
+          :key="step.title"
+          v-reveal
+          :style="{ '--delay': `${i * 80}ms` }"
+        >
           <span class="approach__num">{{ String(i + 1).padStart(2, '0') }}</span>
           <div>
             <h3>{{ step.title }}</h3>

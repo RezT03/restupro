@@ -1,19 +1,19 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useSeo } from '@/utils/seo'
-import { loadSettings, siteSettings } from '@/utils/settings'
+import { useSettings } from '@/utils/settings'
 
 useSeo({
   title: 'Invoice',
-  description: 'Buat invoice baru atau cek status invoice penyewaan perlengkapan event Restu Production.',
+  description:
+    'Buat invoice baru atau cek status invoice penyewaan perlengkapan event dan dekorasi Restu Production di Wonosobo, Jawa Tengah, secara cepat.',
   path: '/invoice',
 })
 
+const { settings } = useSettings()
 const invoiceNumber = ref('')
 const input = ref(null)
-
-onMounted(() => loadSettings())
 
 function openInvoice(path) {
   window.open(`https://e-invoice.restuproduction.com${path}`, '_blank', 'noopener,noreferrer')
@@ -34,8 +34,8 @@ function checkInvoice() {
         <p class="eyebrow" v-reveal>Layanan invoice</p>
         <h1 class="display" v-reveal>Administrasi yang rapi,<br /><em>acara tetap fokus.</em></h1>
         <p class="lead" v-reveal>
-          Buat invoice penyewaan atau cek statusnya. Sistem invoice kami berjalan di layanan terpisah
-          dan akan terbuka di tab baru.
+          Buat invoice penyewaan atau cek statusnya. Sistem invoice kami berjalan di layanan
+          terpisah dan akan terbuka di tab baru.
         </p>
       </div>
     </header>
@@ -71,15 +71,19 @@ function checkInvoice() {
             placeholder="Contoh: INV-2026-001"
             autocomplete="off"
           />
-          <button class="btn btn--primary" type="submit" :disabled="!invoiceNumber.trim()">Cari</button>
+          <button class="btn btn--primary" type="submit" :disabled="!invoiceNumber.trim()">
+            Cari
+          </button>
         </form>
-        <p class="muted">Nomor invoice dapat dilihat di email konfirmasi atau dokumen invoice Anda.</p>
+        <p class="muted">
+          Nomor invoice dapat dilihat di email konfirmasi atau dokumen invoice Anda.
+        </p>
       </section>
 
       <div class="invoice__help">
         <p>
           Butuh bantuan menemukan invoice?
-          <a :href="`mailto:${siteSettings.email}`" class="text-link">{{ siteSettings.email }}</a>
+          <a :href="`mailto:${settings.email}`" class="text-link">{{ settings.email }}</a>
         </p>
         <RouterLink to="/" class="text-link">← Kembali ke beranda</RouterLink>
       </div>

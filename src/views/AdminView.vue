@@ -1,23 +1,38 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { adminApi, setCsrfToken, ApiError } from '@/utils/api'
 import { useSeo } from '@/utils/seo'
-import { formatBytes, formatDate } from '@/utils/format'
-import { loadSettings, notifySettingsChanged } from '@/utils/settings'
+import { formatBytes } from '@/utils/format'
+import { useSettings, notifySettingsChanged } from '@/utils/settings'
+import { confirmDialog, promptDialog } from '@/utils/dialog'
+import {
+  buildFolderPaths,
+  childFoldersOf,
+  countMediaInFolder,
+  mediaFolderBreadcrumbs,
+} from '@/utils/media-folders'
 
 useSeo({ title: 'Panel Kontrol', path: '/admin', noindex: true })
+
+const route = useRoute()
+const router = useRouter()
+const { load: loadSettings } = useSettings()
 
 const checking = ref(true)
 const authenticated = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-const activeTab = ref('projects')
+const initialTab = ['projects', 'media', 'contact'].includes(String(route.query.tab || ''))
+  ? String(route.query.tab)
+  : 'projects'
+const activeTab = ref(initialTab)
 const credentials = reactive({ username: '', password: '' })
 
 const projects = ref([])
 const media = ref([])
+const folders = ref([])
 const settingsForm = reactive({
   email: '',
   location: '',
@@ -27,27 +42,16 @@ const settingsForm = reactive({
   socials: [],
 })
 
-const editorOpen = ref(false)
-const editingId = ref(null)
-const form = reactive(blankProject())
 const uploading = ref(false)
-
-function blankProject() {
-  return {
-    title: '',
-    category: '',
-    client: '',
-    location: '',
-    eventDate: '',
-    excerpt: '',
-    content: '',
-    status: 'draft',
-    featured: false,
-    coverId: '',
-    galleryIds: [],
-    mediaIds: [],
-  }
-}
+const maxUploads = ref(8)
+const mediaFolder = ref('')
+const dropActive = ref(false)
+const moveTarget = ref(null)
+const moveFolder = ref('')
+const moving = ref(false)
+const selectedMedia = ref([])
+const dragging = ref(false)
+const dropFolder = ref(null)
 
 function message(text) {
   notice.value = text
@@ -103,55 +107,45 @@ async function loadData() {
   ])
   projects.value = projectData.items || []
   media.value = mediaData.items || []
+  folders.value = mediaData.folders || []
+  maxUploads.value = Number(mediaData.maxUploads) || 8
   Object.assign(settingsForm, {
     email: settingsData.settings?.email || '',
     location: settingsData.settings?.location || '',
     mapsUrl: settingsData.settings?.mapsUrl || '',
     whatsappMessage: settingsData.settings?.whatsappMessage || '',
-    phones: settingsData.settings?.phones?.length ? settingsData.settings.phones : [{ label: 'WhatsApp', number: '', display: '', whatsapp: true }],
-    socials: settingsData.settings?.socials?.length ? settingsData.settings.socials : [{ platform: 'Instagram', url: '' }],
+    phones: settingsData.settings?.phones?.length
+      ? settingsData.settings.phones
+      : [{ label: 'WhatsApp', number: '', display: '', whatsapp: true }],
+    socials: settingsData.settings?.socials?.length
+      ? settingsData.settings.socials
+      : [{ platform: 'Instagram', url: '' }],
   })
 }
 
 function openEditor(project) {
-  Object.assign(form, blankProject())
-  editingId.value = project?.id || null
-  if (project) {
-    Object.keys(form).forEach((key) => {
-      if (project[key] !== undefined && project[key] !== null) form[key] = project[key]
-    })
-    form.coverId = project.cover?.id || project.coverId || ''
-    form.galleryIds = (project.gallery || []).map((item) => item.id || item)
-    form.mediaIds = (project.media || []).map((item) => item.id || item)
+  if (project?.id) {
+    router.push({ name: 'admin-project-edit', params: { id: project.id } })
+  } else {
+    router.push({ name: 'admin-project-new' })
   }
-  editorOpen.value = true
-  error.value = ''
 }
 
-function closeEditor() {
-  editorOpen.value = false
-  editingId.value = null
-}
-
-async function saveProject() {
-  busy.value = true
-  error.value = ''
-  const wasEditing = Boolean(editingId.value)
-  try {
-    await adminApi.saveProject({ ...form }, editingId.value)
-    closeEditor()
-    const data = await adminApi.projects()
-    projects.value = data.items || []
-    message(wasEditing ? 'Proyek diperbarui.' : 'Proyek baru disimpan.')
-  } catch (err) {
-    error.value = err.message || 'Gagal menyimpan proyek.'
-  } finally {
-    busy.value = false
-  }
+async function refreshMedia() {
+  const data = await adminApi.media()
+  media.value = data.items || []
+  folders.value = data.folders || []
+  maxUploads.value = Number(data.maxUploads) || 8
 }
 
 async function removeProject(project) {
-  if (!window.confirm(`Hapus proyek "${project.title}"? Tindakan ini tidak bisa dibatalkan.`)) return
+  const confirmed = await confirmDialog({
+    title: 'Hapus proyek?',
+    message: `Proyek "${project.title}" akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`,
+    confirmLabel: 'Hapus proyek',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await adminApi.deleteProject(project.id)
     projects.value = projects.value.filter((item) => item.id !== project.id)
@@ -161,37 +155,394 @@ async function removeProject(project) {
   }
 }
 
-async function uploadFiles(fileList) {
-  const files = Array.from(fileList || [])
-  if (!files.length) return
+function readDirectoryEntries(reader) {
+  return new Promise((resolve, reject) => {
+    const entries = []
+    const read = () =>
+      reader.readEntries((batch) => {
+        if (!batch.length) return resolve(entries)
+        entries.push(...batch)
+        read()
+      }, reject)
+    read()
+  })
+}
+
+function readFileEntry(entry) {
+  return new Promise((resolve, reject) => entry.file(resolve, reject))
+}
+
+/** Menelusuri folder yang dijatuhkan (drag & drop) beserta subfoldernya. */
+async function walkEntry(entry, base, out) {
+  if (!entry) return
+  if (entry.isFile) {
+    const file = await readFileEntry(entry)
+    out.push({ file, path: base ? `${base}/${file.name}` : file.name })
+    return
+  }
+  if (!entry.isDirectory) return
+  const prefix = base ? `${base}/${entry.name}` : entry.name
+  const children = await readDirectoryEntries(entry.createReader())
+  for (const child of children) await walkEntry(child, prefix, out)
+}
+
+function onFileChange(event) {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  uploadEntries(files.map((file) => ({ file, path: '' })))
+}
+
+function onFolderChange(event) {
+  const files = Array.from(event.target.files || [])
+  event.target.value = ''
+  uploadEntries(files.map((file) => ({ file, path: file.webkitRelativePath || file.name })))
+}
+
+async function uploadEntries(entries) {
+  if (!entries.length || uploading.value) return
   uploading.value = true
   error.value = ''
+  const total = entries.length
+  const size = Math.max(1, maxUploads.value || 8)
+  let uploaded = 0
+  const failures = []
   try {
-    const result = await adminApi.uploadMedia(files)
-    const data = await adminApi.media()
-    media.value = data.items || []
-    message(`${result.items?.length || files.length} file berhasil diunggah. Gambar dikompres otomatis.`)
+    for (let index = 0; index < total; index += size) {
+      const batch = entries.slice(index, index + size)
+      if (total > size) {
+        notice.value = `Mengunggah ${Math.min(index + size, total)} dari ${total} file…`
+      }
+      const result = await adminApi.uploadMedia(
+        batch.map((entry) => entry.file),
+        {
+          folder: mediaFolder.value,
+          paths: batch.map((entry) => entry.path || ''),
+        },
+      )
+      uploaded += result.items?.length || 0
+      failures.push(...(result.errors || []))
+    }
+    await refreshMedia()
+    const summary = `${uploaded} file berhasil diunggah. Gambar dikompres otomatis; HEIC/SVG dikonversi ke WebP.`
+    message(failures.length ? `${summary} ${failures.join(' ')}` : summary)
   } catch (err) {
     error.value = err.message || 'Unggah gagal.'
+    notice.value = ''
   } finally {
     uploading.value = false
   }
 }
 
-function onDrop(event) {
-  uploadFiles(event.dataTransfer?.files)
+async function onDrop(event) {
+  dropActive.value = false
+  const transfer = event.dataTransfer
+  if (!transfer || isMediaDrag(event)) return
+  if (!Array.from(transfer.types || []).includes('Files')) return
+  // Entry harus diambil sinkron sebelum ada await.
+  const entries = Array.from(transfer.items || [])
+    .map((item) => item.webkitGetAsEntry?.())
+    .filter(Boolean)
+  if (!entries.length) {
+    const files = Array.from(transfer.files || [])
+    await uploadEntries(files.map((file) => ({ file, path: file.webkitRelativePath || '' })))
+    return
+  }
+  const collected = []
+  for (const entry of entries) await walkEntry(entry, '', collected)
+  if (!collected.length) {
+    const files = Array.from(transfer.files || [])
+    await uploadEntries(files.map((file) => ({ file, path: file.webkitRelativePath || '' })))
+    return
+  }
+  await uploadEntries(collected)
+}
+
+function onDropzoneDrag(event, active) {
+  if (dragging.value) return
+  if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+  dropActive.value = active
 }
 
 async function removeMedia(item) {
-  if (!window.confirm(`Hapus media "${item.name}"?`)) return
+  const confirmed = await confirmDialog({
+    title: 'Hapus media?',
+    message: `Media "${item.name}" akan dihapus permanen.`,
+    confirmLabel: 'Hapus',
+    danger: true,
+  })
+  if (!confirmed) return
   try {
     await adminApi.deleteMedia(item.id)
     media.value = media.value.filter((entry) => entry.id !== item.id)
-    if (form.coverId === item.id) form.coverId = ''
-    form.galleryIds = form.galleryIds.filter((id) => id !== item.id)
+    selectedMedia.value = selectedMedia.value.filter((id) => id !== item.id)
     message('Media dihapus.')
   } catch (err) {
     error.value = err.message
+  }
+}
+
+async function renameFile(item) {
+  const name = await promptDialog({
+    title: 'Ganti nama file',
+    label: 'Nama file',
+    value: item.name,
+    confirmLabel: 'Simpan',
+    validate: (value) => (value.trim() ? '' : 'Nama file wajib diisi.'),
+  })
+  if (name === null) return
+  try {
+    await adminApi.renameMedia(item.id, name.trim())
+    await refreshMedia()
+    message('Nama file diperbarui.')
+  } catch (err) {
+    error.value = err.message || 'Gagal mengganti nama file.'
+  }
+}
+
+async function renameFolder(folder) {
+  const current = folder.split('/').pop() || ''
+  const name = await promptDialog({
+    title: 'Ganti nama folder',
+    label: 'Nama folder',
+    value: current,
+    confirmLabel: 'Simpan',
+    validate: (value) => {
+      const next = value.trim()
+      if (!next) return 'Nama folder wajib diisi.'
+      if (/[\\/]/.test(next)) return 'Nama folder tidak boleh mengandung / dan \\.'
+      return ''
+    },
+  })
+  if (name === null) return
+  const next = name.trim()
+  const parent = folder.split('/').slice(0, -1).join('/')
+  const target = parent ? `${parent}/${next}` : next
+  try {
+    await adminApi.renameMediaFolder(folder, target)
+    if (mediaFolder.value === folder || mediaFolder.value.startsWith(`${folder}/`)) {
+      mediaFolder.value = `${target}${mediaFolder.value.slice(folder.length)}`
+    }
+    await refreshMedia()
+    message('Nama folder diperbarui.')
+  } catch (err) {
+    error.value = err.message || 'Gagal mengganti nama folder.'
+  }
+}
+
+function openFolder(folder) {
+  mediaFolder.value = folder
+  clearSelection()
+}
+
+async function createFolder() {
+  const name = await promptDialog({
+    title: 'Folder baru',
+    message: mediaFolder.value
+      ? `Folder akan dibuat di dalam "${mediaFolder.value}".`
+      : 'Folder akan dibuat di Media utama.',
+    label: 'Nama folder',
+    placeholder: 'Event 2026',
+    confirmLabel: 'Buat folder',
+    validate: (value) => {
+      const next = value.trim()
+      if (!next) return 'Nama folder wajib diisi.'
+      if (/[\\/]/.test(next)) return 'Nama folder tidak boleh mengandung / dan \\.'
+      return ''
+    },
+  })
+  if (name === null) return
+  const next = name.trim()
+  const path = mediaFolder.value ? `${mediaFolder.value}/${next}` : next
+  try {
+    await adminApi.createMediaFolder(path)
+    await refreshMedia()
+    message(`Folder "${next}" dibuat.`)
+  } catch (err) {
+    error.value = err.message || 'Gagal membuat folder.'
+  }
+}
+
+async function removeFolder(folder) {
+  const confirmed = await confirmDialog({
+    title: 'Hapus folder?',
+    message: `Folder "${folder}" akan dihapus. Folder harus dalam keadaan kosong, termasuk subfoldernya.`,
+    confirmLabel: 'Hapus',
+    danger: true,
+  })
+  if (!confirmed) return
+  try {
+    await adminApi.deleteMediaFolder(folder)
+    if (mediaFolder.value === folder || mediaFolder.value.startsWith(`${folder}/`)) {
+      mediaFolder.value = folder.split('/').slice(0, -1).join('/')
+    }
+    await refreshMedia()
+    message('Folder dihapus.')
+  } catch (err) {
+    error.value = err.message || 'Gagal menghapus folder.'
+  }
+}
+
+function isSelected(id) {
+  return selectedMedia.value.includes(id)
+}
+
+function clearSelection() {
+  selectedMedia.value = []
+  dropFolder.value = null
+}
+
+function toggleSelect(item) {
+  if (isSelected(item.id)) {
+    selectedMedia.value = selectedMedia.value.filter((id) => id !== item.id)
+    return
+  }
+  selectedMedia.value = [...selectedMedia.value, item.id]
+}
+
+const allVisibleSelected = computed(
+  () =>
+    visibleMedia.value.length > 0 &&
+    visibleMedia.value.every((item) => selectedMedia.value.includes(item.id)),
+)
+
+function toggleSelectAll() {
+  if (allVisibleSelected.value) {
+    const visible = new Set(visibleMedia.value.map((item) => item.id))
+    selectedMedia.value = selectedMedia.value.filter((id) => !visible.has(id))
+    return
+  }
+  selectedMedia.value = [
+    ...new Set([...selectedMedia.value, ...visibleMedia.value.map((item) => item.id)]),
+  ]
+}
+
+function isMediaDrag(event) {
+  return (
+    Boolean(event.dataTransfer?.types?.includes('application/x-restupro-media')) || dragging.value
+  )
+}
+
+function onMediaDragStart(event, item) {
+  const ids = isSelected(item.id) ? selectedMedia.value.slice() : [item.id]
+  if (!isSelected(item.id)) selectedMedia.value = [item.id]
+  dragging.value = true
+  dropFolder.value = null
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('application/x-restupro-media', JSON.stringify(ids))
+  event.dataTransfer.setData('text/plain', ids.join(','))
+}
+
+function onMediaDragEnd() {
+  dragging.value = false
+  dropFolder.value = null
+}
+
+function onFolderDragOver(event, folder) {
+  if (!isMediaDrag(event)) return
+  event.dataTransfer.dropEffect = 'move'
+  dropFolder.value = folder
+}
+
+function onFolderDragLeave(event, folder) {
+  if (dropFolder.value !== folder) return
+  const next = event.relatedTarget
+  if (next && event.currentTarget?.contains?.(next)) return
+  dropFolder.value = null
+}
+
+async function onFolderDrop(event, folder) {
+  if (!isMediaDrag(event)) return
+  let ids = []
+  try {
+    const parsed = JSON.parse(event.dataTransfer.getData('application/x-restupro-media') || '[]')
+    if (Array.isArray(parsed)) ids = parsed.map(String)
+  } catch {
+    ids = []
+  }
+  if (!ids.length) ids = selectedMedia.value.slice()
+  dragging.value = false
+  dropFolder.value = null
+
+  const movingIds = ids.filter((id) => {
+    const item = media.value.find((entry) => entry.id === id)
+    return item && (item.folder || '') !== folder
+  })
+  if (!movingIds.length) return
+  await moveMediaTo(movingIds, folder)
+}
+
+async function moveMediaTo(ids, folder) {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return false
+  try {
+    if (unique.length === 1) {
+      await adminApi.moveMedia(unique[0], folder)
+    } else {
+      await adminApi.moveMediaMany(unique, folder)
+    }
+    selectedMedia.value = selectedMedia.value.filter((id) => !unique.includes(id))
+    await refreshMedia()
+    message(folder ? `Media dipindahkan ke "${folder}".` : 'Media dipindahkan ke Media utama.')
+    return true
+  } catch (err) {
+    error.value = err.message || 'Gagal memindahkan media.'
+    return false
+  }
+}
+
+function openMove(item) {
+  moveTarget.value = { ids: [item.id], label: item.name, folder: item.folder || '' }
+  moveFolder.value = item.folder || ''
+  error.value = ''
+}
+
+function openMoveSelected() {
+  const ids = selectedMedia.value.slice()
+  if (!ids.length) return
+  const targets = new Set(
+    ids.map((id) => media.value.find((entry) => entry.id === id)?.folder || ''),
+  )
+  moveTarget.value = {
+    ids,
+    label: `${ids.length} media`,
+    folder: targets.size === 1 ? [...targets][0] : null,
+  }
+  moveFolder.value = targets.size === 1 ? [...targets][0] : ''
+  error.value = ''
+}
+
+function closeMove() {
+  moveTarget.value = null
+  moveFolder.value = ''
+  moving.value = false
+}
+
+async function submitMove() {
+  if (!moveTarget.value || moving.value) return
+  moving.value = true
+  error.value = ''
+  const ok = await moveMediaTo(moveTarget.value.ids, moveFolder.value)
+  moving.value = false
+  if (ok) closeMove()
+}
+
+async function removeSelected() {
+  const ids = selectedMedia.value.slice()
+  if (!ids.length) return
+  const confirmed = await confirmDialog({
+    title: 'Hapus media terpilih?',
+    message: `${ids.length} media akan dihapus permanen.`,
+    confirmLabel: 'Hapus',
+    danger: true,
+  })
+  if (!confirmed) return
+  try {
+    await Promise.all(ids.map((id) => adminApi.deleteMedia(id)))
+    selectedMedia.value = []
+    await refreshMedia()
+    message(`${ids.length} media dihapus.`)
+  } catch (err) {
+    error.value = err.message || 'Gagal menghapus media.'
   }
 }
 
@@ -238,19 +589,37 @@ async function saveSettings() {
 const byNewest = (a, b) =>
   String(b.createdAt || '').localeCompare(String(a.createdAt || '')) ||
   String(a.name || '').localeCompare(String(b.name || ''))
-const imageMedia = computed(() =>
-  media.value.filter((item) => item.type?.startsWith('image/')).slice().sort(byNewest),
+
+/** Semua folder eksplisit + folder yang dipakai media, termasuk folder induk. */
+const folderPaths = computed(() => buildFolderPaths(media.value, folders.value))
+
+const childFolders = computed(() => childFoldersOf(folderPaths.value, mediaFolder.value))
+
+const visibleMedia = computed(() =>
+  media.value
+    .filter((item) => (item.folder || '') === mediaFolder.value)
+    .slice()
+    .sort(byNewest),
 )
-const fileMedia = computed(() =>
-  media.value.filter((item) => !item.type?.startsWith('image/')).slice().sort(byNewest),
-)
+
+const mediaBreadcrumbs = computed(() => mediaFolderBreadcrumbs(mediaFolder.value))
+
+function folderCount(path) {
+  return countMediaInFolder(media.value, path)
+}
+
 const tabs = [
   { id: 'projects', label: 'Proyek' },
   { id: 'media', label: 'Media' },
   { id: 'contact', label: 'Kontak' },
 ]
 
-onMounted(checkAuth)
+onMounted(async () => {
+  await checkAuth()
+  const saved = String(route.query.saved || '')
+  if (!authenticated.value || !saved) return
+  message(saved === 'updated' ? 'Proyek diperbarui.' : 'Proyek baru disimpan.')
+})
 </script>
 
 <template>
@@ -264,11 +633,25 @@ onMounted(checkAuth)
         <h1 class="h2">Panel Kontrol</h1>
         <p class="muted">Masuk untuk mengelola proyek, media, dan informasi kontak situs.</p>
         <form @submit.prevent="login">
-          <label>Username
-            <input v-model="credentials.username" type="text" autocomplete="username" required placeholder="username" />
+          <label
+            >Username
+            <input
+              v-model="credentials.username"
+              type="text"
+              autocomplete="username"
+              required
+              placeholder="username"
+            />
           </label>
-          <label>Kata sandi
-            <input v-model="credentials.password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+          <label
+            >Kata sandi
+            <input
+              v-model="credentials.password"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••"
+            />
           </label>
           <p v-if="error" class="admin__error" role="alert">{{ error }}</p>
           <button class="btn btn--primary btn--block" type="submit" :disabled="busy">
@@ -314,29 +697,50 @@ onMounted(checkAuth)
           <div class="admin__panel-head">
             <div>
               <h1 class="h2">Proyek</h1>
-              <p class="muted">Tambah atau ubah dokumentasi proyek yang tampil di halaman /project.</p>
+              <p class="muted">
+                Tambah atau ubah dokumentasi proyek yang tampil di halaman /project.
+              </p>
             </div>
-            <button class="btn btn--primary" type="button" @click="openEditor(null)">+ Proyek baru</button>
+            <button class="btn btn--primary" type="button" @click="openEditor(null)">
+              + Proyek baru
+            </button>
           </div>
 
           <div class="admin__table-wrap">
             <table class="admin__table">
               <thead>
-                <tr><th>Judul</th><th>Kategori</th><th>Status</th><th>Diperbarui</th><th></th></tr>
+                <tr>
+                  <th>Judul</th>
+                  <th>Kategori</th>
+                  <th>Status</th>
+                  <th>Diperbarui</th>
+                  <th></th>
+                </tr>
               </thead>
               <tbody>
                 <tr v-for="project in projects" :key="project.id">
-                  <td><strong>{{ project.title }}</strong><small>{{ project.slug }}</small></td>
+                  <td>
+                    <strong>{{ project.title }}</strong
+                    ><small>{{ project.slug }}</small>
+                  </td>
                   <td>{{ project.category || '—' }}</td>
-                  <td><span class="admin__status" :class="`is-${project.status}`">{{ project.status }}</span></td>
+                  <td>
+                    <span class="admin__status" :class="`is-${project.status}`">{{
+                      project.status
+                    }}</span>
+                  </td>
                   <td>{{ new Date(project.updatedAt).toLocaleDateString('id-ID') }}</td>
                   <td class="admin__row-actions">
                     <button type="button" @click="openEditor(project)">Ubah</button>
-                    <button type="button" class="is-danger" @click="removeProject(project)">Hapus</button>
+                    <button type="button" class="is-danger" @click="removeProject(project)">
+                      Hapus
+                    </button>
                   </td>
                 </tr>
                 <tr v-if="!projects.length">
-                  <td colspan="5" class="admin__empty">Belum ada proyek. Klik “Proyek baru” untuk menambah.</td>
+                  <td colspan="5" class="admin__empty">
+                    Belum ada proyek. Klik “Proyek baru” untuk menambah.
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -349,38 +753,184 @@ onMounted(checkAuth)
             <div>
               <h1 class="h2">Media</h1>
               <p class="muted">
-                Gambar otomatis dikompres dan disimpan sebagai WebP (maks. 1920px). Video MP4/WebM
-                dan PDF juga didukung.
+                Gambar (JPG, PNG, WebP, GIF, AVIF, HEIC, SVG) otomatis dikompres dan disimpan
+                sebagai WebP (maks. 1920px). HEIC/SVG dikonversi agar aman dan ringan. Video
+                MP4/WebM dan PDF juga didukung. Unggah folder untuk membuat struktur folder
+                otomatis.
               </p>
             </div>
           </div>
 
-          <label
-            class="dropzone"
-            @dragover.prevent
+          <div class="media-toolbar">
+            <nav class="media-breadcrumbs" aria-label="Folder media">
+              <template v-for="(crumb, index) in mediaBreadcrumbs" :key="crumb.path">
+                <span v-if="index" class="media-breadcrumbs__sep" aria-hidden="true">/</span>
+                <button
+                  type="button"
+                  :class="{
+                    'is-current': crumb.path === mediaFolder,
+                    'is-drop': dropFolder === crumb.path,
+                  }"
+                  @click="openFolder(crumb.path)"
+                  @dragover.prevent="onFolderDragOver($event, crumb.path)"
+                  @dragleave.prevent="onFolderDragLeave($event, crumb.path)"
+                  @drop.stop.prevent="onFolderDrop($event, crumb.path)"
+                >
+                  {{ crumb.name }}
+                </button>
+              </template>
+            </nav>
+            <div class="media-toolbar__actions">
+              <button
+                v-if="visibleMedia.length"
+                type="button"
+                class="media-upload"
+                @click="toggleSelectAll"
+              >
+                {{ allVisibleSelected ? 'Batal pilih' : 'Pilih semua' }}
+              </button>
+              <button type="button" class="media-upload" @click="createFolder">
+                + Folder baru
+              </button>
+              <label class="media-upload" :class="{ 'is-disabled': uploading }">
+                Pilih file
+                <input
+                  class="sr-only"
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,image/svg+xml,video/mp4,video/webm,application/pdf,.heic,.heif,.svg"
+                  :disabled="uploading"
+                  @change="onFileChange"
+                />
+              </label>
+              <label class="media-upload" :class="{ 'is-disabled': uploading }">
+                Pilih folder
+                <input
+                  class="sr-only"
+                  type="file"
+                  webkitdirectory
+                  directory
+                  multiple
+                  :disabled="uploading"
+                  @change="onFolderChange"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div
+            class="dropzone media-dropzone"
+            :class="{ 'is-active': dropActive }"
+            @dragenter.prevent="onDropzoneDrag($event, true)"
+            @dragover.prevent="onDropzoneDrag($event, true)"
+            @dragleave.prevent="onDropzoneDrag($event, false)"
             @drop.prevent="onDrop"
           >
-            <input type="file" multiple accept="image/*,video/mp4,video/webm,application/pdf" :disabled="uploading" @change="uploadFiles($event.target.files); $event.target.value = ''" />
-            <strong>{{ uploading ? 'Memproses & mengompres…' : 'Tarik file ke sini atau klik untuk memilih' }}</strong>
-            <small>Gambar ≤ 15 MB · Video ≤ 60 MB · PDF ≤ 10 MB</small>
-          </label>
+            <strong>{{
+              uploading
+                ? 'Memproses & mengompres…'
+                : 'Tarik file atau folder ke sini, atau gunakan tombol di atas'
+            }}</strong>
+            <small>
+              Struktur subfolder ikut tersimpan · Gambar JPG/PNG/WebP/GIF/AVIF/HEIC/SVG ≤ 15 MB ·
+              Video ≤ 60 MB · PDF ≤ 10 MB
+            </small>
+          </div>
+
+          <div v-if="selectedMedia.length" class="media-selection">
+            <span class="media-selection__count">{{ selectedMedia.length }} media dipilih</span>
+            <small>Tarik ke folder tujuan, atau gunakan tombol Pindahkan.</small>
+            <div class="media-selection__actions">
+              <button type="button" @click="openMoveSelected">Pindahkan</button>
+              <button type="button" class="is-danger" @click="removeSelected">Hapus</button>
+              <button type="button" @click="clearSelection">Batal</button>
+            </div>
+          </div>
+
+          <div v-if="childFolders.length" class="media-folders">
+            <article
+              v-for="folder in childFolders"
+              :key="folder.path"
+              class="media-folder"
+              :class="{ 'is-drop': dropFolder === folder.path }"
+              @dragover.prevent="onFolderDragOver($event, folder.path)"
+              @dragleave.prevent="onFolderDragLeave($event, folder.path)"
+              @drop.stop.prevent="onFolderDrop($event, folder.path)"
+            >
+              <button
+                type="button"
+                class="media-folder__open"
+                :title="`Buka folder ${folder.name}`"
+                @click="openFolder(folder.path)"
+              >
+                <span class="media-folder__icon" aria-hidden="true">📁</span>
+                <strong>{{ folder.name }}</strong>
+                <small>{{ folderCount(folder.path) }} item</small>
+              </button>
+              <button type="button" class="media-folder__rename" @click="renameFolder(folder.path)">
+                Ganti nama
+              </button>
+              <button
+                v-if="!folderCount(folder.path)"
+                type="button"
+                class="media-folder__rename is-danger"
+                @click="removeFolder(folder.path)"
+              >
+                Hapus
+              </button>
+            </article>
+          </div>
 
           <div class="admin__media-grid">
-            <article v-for="item in media" :key="item.id" class="media-item">
+            <article
+              v-for="item in visibleMedia"
+              :key="item.id"
+              class="media-item"
+              :class="{
+                'is-selected': isSelected(item.id),
+                'is-dragging': dragging && isSelected(item.id),
+              }"
+              draggable="true"
+              @click="toggleSelect(item)"
+              @dragstart="onMediaDragStart($event, item)"
+              @dragend="onMediaDragEnd"
+            >
               <div class="media-item__preview">
-                <img v-if="item.type?.startsWith('image/')" :src="item.url" :alt="item.name" loading="lazy" />
-                <span v-else class="media-item__file">{{ item.type?.split('/')[1]?.toUpperCase() || 'FILE' }}</span>
+                <span
+                  class="media-item__select"
+                  :class="{ 'is-on': isSelected(item.id) }"
+                  aria-hidden="true"
+                  >✓</span
+                >
+                <img
+                  v-if="item.type?.startsWith('image/')"
+                  :src="item.url"
+                  :alt="item.name"
+                  loading="lazy"
+                  draggable="false"
+                />
+                <span v-else class="media-item__file">{{
+                  item.type?.split('/')[1]?.toUpperCase() || 'FILE'
+                }}</span>
               </div>
               <div class="media-item__info">
                 <strong :title="item.name">{{ item.name }}</strong>
-                <small>{{ formatBytes(item.size) }} · {{ item.width ? `${item.width}×${item.height}` : item.type }}</small>
-                <div class="media-item__actions">
+                <small
+                  >{{ formatBytes(item.size) }} ·
+                  {{ item.width ? `${item.width}×${item.height}` : item.type }}</small
+                >
+                <small class="media-item__folder">{{ item.folder || 'Media utama' }}</small>
+                <div class="media-item__actions" @click.stop>
                   <button type="button" @click="copyUrl(item)">Salin URL</button>
+                  <button type="button" @click="renameFile(item)">Ganti nama</button>
+                  <button type="button" @click="openMove(item)">Pindah</button>
                   <button type="button" class="is-danger" @click="removeMedia(item)">Hapus</button>
                 </div>
               </div>
             </article>
-            <p v-if="!media.length" class="admin__empty">Belum ada media terunggah.</p>
+            <p v-if="!visibleMedia.length && !childFolders.length" class="admin__empty">
+              Belum ada media di folder ini.
+            </p>
           </div>
         </section>
 
@@ -391,14 +941,26 @@ onMounted(checkAuth)
               <h1 class="h2">Informasi Kontak</h1>
               <p class="muted">Nomor telepon dan tautan media sosial yang ditampilkan di situs.</p>
             </div>
-            <button class="btn btn--primary" type="button" :disabled="busy" @click="saveSettings">Simpan perubahan</button>
+            <button class="btn btn--primary" type="button" :disabled="busy" @click="saveSettings">
+              Simpan perubahan
+            </button>
           </div>
 
           <div class="admin__form-grid">
             <label>Email<input v-model="settingsForm.email" type="email" /></label>
             <label>Lokasi<input v-model="settingsForm.location" type="text" /></label>
-            <label class="admin__full">Tautan Google Maps<input v-model="settingsForm.mapsUrl" type="url" placeholder="https://maps.app.goo.gl/…" /></label>
-            <label class="admin__full">Pesan WhatsApp default<textarea v-model="settingsForm.whatsappMessage" rows="2"></textarea></label>
+            <label class="admin__full"
+              >Tautan Google Maps<input
+                v-model="settingsForm.mapsUrl"
+                type="url"
+                placeholder="https://maps.app.goo.gl/…"
+            /></label>
+            <label class="admin__full"
+              >Pesan WhatsApp default<textarea
+                v-model="settingsForm.whatsappMessage"
+                rows="2"
+              ></textarea>
+            </label>
           </div>
 
           <h3 class="admin__subhead">Nomor telepon</h3>
@@ -406,99 +968,74 @@ onMounted(checkAuth)
             <input v-model="phone.label" type="text" placeholder="Label (WhatsApp)" />
             <input v-model="phone.number" type="tel" placeholder="6282145632380" />
             <input v-model="phone.display" type="text" placeholder="Tampilan (+62 821-…)" />
-            <label class="admin__check"><input v-model="phone.whatsapp" type="checkbox" /> WA</label>
-            <button type="button" class="is-danger" @click="settingsForm.phones.splice(i, 1)">×</button>
+            <label class="admin__check"
+              ><input v-model="phone.whatsapp" type="checkbox" /> WA</label
+            >
+            <button type="button" class="is-danger" @click="settingsForm.phones.splice(i, 1)">
+              ×
+            </button>
           </div>
-          <button type="button" class="btn btn--ghost btn--sm" @click="addPhone">+ Tambah nomor</button>
+          <button type="button" class="btn btn--ghost btn--sm" @click="addPhone">
+            + Tambah nomor
+          </button>
 
           <h3 class="admin__subhead">Media sosial</h3>
           <div v-for="(social, i) in settingsForm.socials" :key="i" class="admin__repeater">
             <input v-model="social.platform" type="text" placeholder="Instagram" />
-            <input v-model="social.url" type="url" placeholder="https://instagram.com/…" class="admin__span-3" />
-            <button type="button" class="is-danger" @click="settingsForm.socials.splice(i, 1)">×</button>
+            <input
+              v-model="social.url"
+              type="url"
+              placeholder="https://instagram.com/…"
+              class="admin__span-3"
+            />
+            <button type="button" class="is-danger" @click="settingsForm.socials.splice(i, 1)">
+              ×
+            </button>
           </div>
-          <button type="button" class="btn btn--ghost btn--sm" @click="addSocial">+ Tambah media sosial</button>
+          <button type="button" class="btn btn--ghost btn--sm" @click="addSocial">
+            + Tambah media sosial
+          </button>
         </section>
       </div>
 
-      <!-- EDITOR PROYEK -->
       <Teleport to="body">
-        <div v-if="editorOpen" class="drawer-backdrop" @click.self="closeEditor">
-          <aside class="drawer" role="dialog" aria-modal="true" aria-label="Editor proyek">
-            <div class="drawer__head">
-              <h2>{{ editingId ? 'Ubah proyek' : 'Proyek baru' }}</h2>
-              <button type="button" aria-label="Tutup" @click="closeEditor">×</button>
+        <div v-if="moveTarget" class="media-modal-backdrop" @click.self="closeMove">
+          <div class="media-modal" role="dialog" aria-modal="true" aria-label="Pindahkan media">
+            <div class="media-modal__head">
+              <div>
+                <h2>Pindahkan media</h2>
+                <p class="muted">{{ moveTarget.label }}</p>
+              </div>
+              <button type="button" aria-label="Tutup" @click="closeMove">×</button>
             </div>
-            <form class="drawer__form" @submit.prevent="saveProject">
-              <label>Judul acara *<input v-model="form.title" type="text" required maxlength="140" /></label>
-              <div class="drawer__row">
-                <label>Kategori<input v-model="form.category" type="text" placeholder="Konser" maxlength="60" /></label>
-                <label>Klien<input v-model="form.client" type="text" maxlength="100" /></label>
-              </div>
-              <div class="drawer__row">
-                <label>Lokasi<input v-model="form.location" type="text" maxlength="120" /></label>
-                <label>Tanggal acara<input v-model="form.eventDate" type="date" /></label>
-              </div>
-              <label>Ringkasan singkat *<textarea v-model="form.excerpt" rows="3" required maxlength="300"></textarea></label>
-              <label>Cerita proyek<textarea v-model="form.content" rows="6" maxlength="12000"></textarea></label>
-
-              <label>Gambar sampul
-                <select v-model="form.coverId">
-                  <option value="">— Tidak ada —</option>
-                  <option v-for="item in imageMedia" :key="item.id" :value="item.id">
-                    {{ item.name }} · {{ formatDate(item.createdAt, { hour: '2-digit', minute: '2-digit' }) }}
-                  </option>
-                </select>
-              </label>
-
-              <fieldset>
-                <legend>Galeri gambar</legend>
-                <div class="drawer__media-grid">
-                  <label
-                    v-for="item in imageMedia"
-                    :key="item.id"
-                    class="media-choice"
-                    :class="{ 'is-selected': form.galleryIds.includes(item.id) }"
-                  >
-                    <input v-model="form.galleryIds" type="checkbox" :value="item.id" class="sr-only" />
-                    <img :src="item.thumbUrl || item.url" :alt="item.name" loading="lazy" decoding="async" />
-                    <span class="media-choice__name">{{ item.name }}</span>
-                    <span class="media-choice__date">
-                      {{ formatDate(item.createdAt, { hour: '2-digit', minute: '2-digit' }) }}
-                    </span>
-                    <span class="media-choice__check" aria-hidden="true">✓</span>
-                  </label>
-                  <p v-if="!imageMedia.length" class="muted">Unggah gambar dulu di tab Media.</p>
-                </div>
-              </fieldset>
-
-              <fieldset>
-                <legend>Media lainnya</legend>
-                <div class="drawer__checks">
-                  <label v-for="item in fileMedia" :key="item.id" class="admin__check">
-                    <input v-model="form.mediaIds" type="checkbox" :value="item.id" /> {{ item.name }}
-                  </label>
-                  <p v-if="!fileMedia.length" class="muted">Belum ada video atau PDF.</p>
-                </div>
-              </fieldset>
-
-              <div class="drawer__row">
-                <label>Status
-                  <select v-model="form.status">
-                    <option value="draft">Draft</option>
-                    <option value="published">Dipublikasikan</option>
-                  </select>
-                </label>
-                <label class="admin__check"><input v-model="form.featured" type="checkbox" /> Tandai sebagai unggulan</label>
-              </div>
-
-              <p v-if="error" class="admin__error" role="alert">{{ error }}</p>
-              <div class="drawer__actions">
-                <button type="button" class="btn btn--ghost" @click="closeEditor">Batal</button>
-                <button type="submit" class="btn btn--primary" :disabled="busy">{{ busy ? 'Menyimpan…' : 'Simpan proyek' }}</button>
-              </div>
-            </form>
-          </aside>
+            <label
+              >Folder tujuan
+              <select v-model="moveFolder">
+                <option value="">Media utama</option>
+                <option v-for="folder in folderPaths" :key="folder" :value="folder">
+                  {{ folder }}
+                </option>
+              </select>
+            </label>
+            <p class="media-modal__hint">
+              Folder baru bisa dibuat lewat tombol “+ Folder baru” di halaman media.
+            </p>
+            <p v-if="error" class="admin__error" role="alert">{{ error }}</p>
+            <div class="media-modal__actions">
+              <button type="button" class="btn btn--ghost" @click="closeMove">Batal</button>
+              <button
+                type="button"
+                class="btn btn--primary"
+                :disabled="
+                  moving ||
+                  (moveTarget.ids.length === 1 && moveFolder === (moveTarget.folder || ''))
+                "
+                @click="submitMove"
+              >
+                {{ moving ? 'Memindahkan…' : 'Pindahkan' }}
+              </button>
+            </div>
+          </div>
         </div>
       </Teleport>
     </template>

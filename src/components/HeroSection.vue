@@ -1,13 +1,26 @@
 <script setup>
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { whatsappLink } from '../utils/settings'
+import { useSettings, whatsappLink } from '../utils/settings'
 
+const { settings } = useSettings()
 const wa = computed(() =>
-  whatsappLink(undefined, 'Hai Restu Production, saya ingin konsultasi perlengkapan untuk acara saya.'),
+  whatsappLink(
+    settings.value,
+    'Hai Restu Production, saya ingin konsultasi perlengkapan atau dekorasi untuk acara saya.',
+  ),
 )
 
-const marquee = ['Audio System', 'Lighting', 'Panggung & Rigging', 'LED Screen', 'Genset', 'Barikade', 'Tenda', 'Kursi']
+const marquee = [
+  'Audio System',
+  'Lighting',
+  'Panggung & Rigging',
+  'LED Screen',
+  'Genset',
+  'Barikade',
+  'Tenda',
+  'Dekorasi Custom',
+]
 
 const facts = [
   { value: '6+', label: 'kategori perlengkapan' },
@@ -20,13 +33,14 @@ const facts = [
   <section class="hero">
     <div class="wrap hero__grid">
       <div class="hero__copy" v-reveal>
-        <p class="eyebrow">Sewa perlengkapan event · Wonosobo</p>
+        <p class="eyebrow">Sewa perlengkapan event & dekorasi custom · Wonosobo</p>
         <h1 class="display hero__title">
-          Fokus ke acara Anda.<br /><em>Urusan alat, serahkan pada kami.</em>
+          Fokus ke acara Anda.<br /><em>Urusan alat dan dekorasi, serahkan pada kami.</em>
         </h1>
         <p class="lead hero__lead">
-          Dari tata suara sampai panggung, Restu Production menyiapkan perlengkapan event yang
-          sesuai kebutuhan. Lengkap, terawat, dan siap pakai saat Anda membutuhkannya.
+          Dari tata suara, tenda, dan panggung sampai dekorasi custom, Restu Production menyiapkan
+          kebutuhan acara yang sesuai. Lengkap, terawat, dan siap pakai di Wonosobo maupun
+          kabupaten/kota sekitarnya.
         </p>
         <div class="hero__actions">
           <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">

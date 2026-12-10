@@ -1,13 +1,16 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { whatsappLink } from '../utils/settings'
+import { useSettings, whatsappLink } from '../utils/settings'
+
+const { settings } = useSettings()
 
 const equipment = [
   {
     name: 'Audio System',
     image: '/images/midas.png',
     alt: 'Mixer dan sistem audio profesional',
-    description: 'Suaranya jelas, dari sambutan sampai acara selesai. Mikrofon, mixer, dan speaker sudah satu paket.',
+    description:
+      'Suaranya jelas, dari sambutan sampai acara selesai. Mikrofon, mixer, dan speaker sudah satu paket.',
     tags: ['Mixer', 'Mikrofon', 'Speaker'],
   },
   {
@@ -77,7 +80,7 @@ function move(direction) {
 
 function ask(item) {
   return whatsappLink(
-    undefined,
+    settings.value,
     `Hai Restu Production, saya ingin bertanya tentang sewa ${item.name} untuk acara saya.`,
   )
 }
@@ -108,8 +111,12 @@ const progressStyle = computed(() => ({ width: `${Math.max(percent.value, 8)}%` 
             Pilih sesuai kebutuhan acara. Semua unit kami rawat dan cek sebelum dikirim ke lokasi.
           </p>
           <div class="equipment__controls">
-            <button type="button" :disabled="!canPrev" aria-label="Geser ke kiri" @click="move(-1)">←</button>
-            <button type="button" :disabled="!canNext" aria-label="Geser ke kanan" @click="move(1)">→</button>
+            <button type="button" :disabled="!canPrev" aria-label="Geser ke kiri" @click="move(-1)">
+              ←
+            </button>
+            <button type="button" :disabled="!canNext" aria-label="Geser ke kanan" @click="move(1)">
+              →
+            </button>
           </div>
         </div>
       </div>

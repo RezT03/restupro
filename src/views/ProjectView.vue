@@ -2,13 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useSeo } from '@/utils/seo'
 import { publicApi } from '@/utils/api'
-import { loadSettings } from '@/utils/settings'
+import { useAppState } from '@/utils/app-state'
 import ProjectCard from '@/components/ProjectCard.vue'
 
 useSeo({
   title: 'Proyek',
   description:
-    'Lihat dokumentasi acara yang telah ditangani Restu Production: konser, seminar, pameran, dan acara lainnya di Wonosobo dan sekitarnya.',
+    'Lihat dokumentasi acara yang telah ditangani Restu Production: konser, seminar, pameran, dan acara lainnya di Wonosobo, Banjarnegara, Purwokerto, dan sekitarnya.',
   path: '/project',
   image: '/images/stage.png',
   structuredData: {
@@ -20,8 +20,9 @@ useSeo({
   },
 })
 
-const projects = ref([])
-const loading = ref(true)
+const appState = useAppState()
+const projects = ref(appState?.projects || [])
+const loading = ref(appState?.projects === null || appState?.projects === undefined)
 const failed = ref(false)
 const query = ref('')
 const category = ref('Semua')
@@ -53,16 +54,18 @@ const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   return sorted.value.filter((item) => {
     const matchCategory = category.value === 'Semua' || item.category === category.value
-    const haystack = `${item.title} ${item.excerpt} ${item.location || ''} ${item.client || ''}`.toLowerCase()
+    const haystack =
+      `${item.title} ${item.excerpt} ${item.location || ''} ${item.client || ''}`.toLowerCase()
     return matchCategory && (!q || haystack.includes(q))
   })
 })
 
 onMounted(async () => {
-  loadSettings()
+  if (appState?.projects) return
   try {
     const data = await publicApi.projects({ limit: 60 })
     projects.value = data.items || []
+    if (appState) appState.projects = projects.value
   } catch {
     failed.value = true
   } finally {
@@ -76,7 +79,9 @@ onMounted(async () => {
     <header class="projects__hero">
       <div class="wrap">
         <p class="eyebrow" v-reveal>Karya kami</p>
-        <h1 class="display" v-reveal>Setiap acara punya cerita.<br /><em>Ini beberapa di antaranya.</em></h1>
+        <h1 class="display" v-reveal>
+          Setiap acara punya cerita.<br /><em>Ini beberapa di antaranya.</em>
+        </h1>
         <p class="lead" v-reveal>
           Dokumentasi proyek yang kami dukung, mulai dari konser dan festival sampai seminar dan
           acara company. Pilih kategori atau cari berdasarkan nama acara.
@@ -123,13 +128,26 @@ onMounted(async () => {
       </p>
 
       <div v-else-if="filtered.length" class="projects__grid">
-        <ProjectCard v-for="(project, i) in filtered" :key="project.id" :project="project" :index="i" />
+        <ProjectCard
+          v-for="(project, i) in filtered"
+          :key="project.id"
+          :project="project"
+          :index="i"
+        />
       </div>
 
       <div v-else class="projects__empty">
-        <h2>{{ projects.length ? 'Tidak ada proyek yang cocok.' : 'Belum ada proyek dipublikasikan.' }}</h2>
+        <h2>
+          {{
+            projects.length ? 'Tidak ada proyek yang cocok.' : 'Belum ada proyek dipublikasikan.'
+          }}
+        </h2>
         <p>
-          {{ projects.length ? 'Coba kata kunci atau kategori lain.' : 'Tim kami sedang menyiapkan dokumentasi proyek terbaru.' }}
+          {{
+            projects.length
+              ? 'Coba kata kunci atau kategori lain.'
+              : 'Tim kami sedang menyiapkan dokumentasi proyek terbaru.'
+          }}
         </p>
       </div>
     </section>

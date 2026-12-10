@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { badRequest } from './http.js'
+import { normalizeRichText, richTextLength } from './rich-text.js'
 
 function sanitize(value, preserveNewlines = false) {
   const text = String(value ?? '')
@@ -9,7 +10,11 @@ function sanitize(value, preserveNewlines = false) {
   return preserveNewlines ? text.replace(/[ \t]+/g, ' ').trim() : text.replace(/\s+/g, ' ').trim()
 }
 
-function field(input, key, { max = 200, required = false, preserveNewlines = false, fallback = '' } = {}) {
+function field(
+  input,
+  key,
+  { max = 200, required = false, preserveNewlines = false, fallback = '' } = {},
+) {
   const value = sanitize(input[key], preserveNewlines)
   if (required && !value) throw badRequest(`Kolom ${key} wajib diisi.`)
   if (value.length > max) throw badRequest(`Kolom ${key} terlalu panjang (maks. ${max} karakter).`)
@@ -37,6 +42,69 @@ export function isSafeUrl(value) {
   }
 }
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f]/g
+const FOLDER_SEGMENT_RE = /[^\p{L}\p{N} ._()-]/gu
+
+/**
+ * Folder media adalah path virtual ("Event/Wedding 2026"), bukan path disk.
+ * Setiap segmen dibersihkan agar tidak ada karakter kontrol atau pemisah liar.
+ */
+export function normalizeFolder(value) {
+  const segments = []
+  for (const part of String(value ?? '')
+    .replace(/\\/g, '/')
+    .split('/')) {
+    const cleaned = part
+      .replace(CONTROL_RE, '')
+      .replace(FOLDER_SEGMENT_RE, '_')
+      .trim()
+      .replace(/^\.+$/, '')
+      .slice(0, 80)
+    if (!cleaned) continue
+    segments.push(cleaned)
+    if (segments.length >= 8) break
+  }
+  return segments.join('/').slice(0, 191).replace(/\/+$/, '')
+}
+
+export function joinFolder(...parts) {
+  return normalizeFolder(parts.filter(Boolean).join('/'))
+}
+
+/** Semua folder induk dari sebuah path, mis. "A/B/C" -> ["A", "A/B", "A/B/C"]. */
+export function folderChain(value) {
+  const path = normalizeFolder(value)
+  if (!path) return []
+  const segments = path.split('/')
+  return segments.map((_, index) => segments.slice(0, index + 1).join('/'))
+}
+
+/** Nama file hanya untuk tampilan/unduhan, jadi aman diberi karakter human-readable. */
+export function mediaName(value) {
+  const name = String(value ?? '')
+    .replace(CONTROL_RE, '')
+    .replace(/[\\/]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120)
+  if (!name) throw badRequest('Nama media tidak boleh kosong.')
+  return name
+}
+
+function richField(input, key, { max = 12000 } = {}) {
+  const raw = String(input[key] ?? '')
+  // Batasi input mentah agar parser tidak dibebani payload yang sangat besar.
+  if (raw.length > max * 4) {
+    throw badRequest(`Kolom ${key} terlalu panjang (maks. ${max} karakter).`)
+  }
+  const html = normalizeRichText(raw)
+  if (richTextLength(html) > max) {
+    throw badRequest(`Kolom ${key} terlalu panjang (maks. ${max} karakter).`)
+  }
+  return html
+}
+
 function mediaIds(input, key, allowed, max) {
   const raw = Array.isArray(input[key]) ? input[key] : []
   if (raw.length > max) throw badRequest(`Terlalu banyak media pada ${key} (maks. ${max}).`)
@@ -48,7 +116,10 @@ export function validateProject(input, allowedMediaIds = new Set(), existing = n
 
   const status = input.status === 'published' ? 'published' : 'draft'
   let eventDate = field(input, 'eventDate', { max: 10 })
-  if (eventDate && (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || Number.isNaN(Date.parse(eventDate)))) {
+  if (
+    eventDate &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || Number.isNaN(Date.parse(eventDate)))
+  ) {
     throw badRequest('Tanggal acara tidak valid.')
   }
   if (eventDate) eventDate = new Date(`${eventDate}T00:00:00Z`).toISOString().slice(0, 10)
@@ -62,10 +133,16 @@ export function validateProject(input, allowedMediaIds = new Set(), existing = n
     location: field(input, 'location', { max: 120 }),
     eventDate,
     excerpt: field(input, 'excerpt', { required: true, max: 300 }),
-    content: field(input, 'content', { max: 12000, preserveNewlines: true }),
+    content: richField(input, 'content', { max: 12000 }),
     status,
     featured: input.featured === true || input.featured === 'true',
-    coverId: mediaIds({ coverId: input.coverId ? [input.coverId] : [] }, 'coverId', allowedMediaIds, 1)[0] || '',
+    coverId:
+      mediaIds(
+        { coverId: input.coverId ? [input.coverId] : [] },
+        'coverId',
+        allowedMediaIds,
+        1,
+      )[0] || '',
     galleryIds: mediaIds(input, 'galleryIds', allowedMediaIds, 24),
     mediaIds: mediaIds(input, 'mediaIds', allowedMediaIds, 12),
     createdAt: existing?.createdAt || new Date().toISOString(),
@@ -89,7 +166,8 @@ export function validateSettings(input) {
     .map((phone, index) => {
       const number = sanitize(phone?.number).replace(/[\s()-]/g, '')
       if (!number) return null
-      if (!/^\+?\d{8,16}$/.test(number)) throw badRequest(`Nomor telepon ke-${index + 1} tidak valid.`)
+      if (!/^\+?\d{8,16}$/.test(number))
+        throw badRequest(`Nomor telepon ke-${index + 1} tidak valid.`)
       return {
         label: sanitize(phone.label).slice(0, 40) || 'Telepon',
         number,

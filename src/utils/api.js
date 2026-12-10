@@ -58,7 +58,11 @@ export async function apiFetch(path, options = {}) {
   const data = contentType.includes('application/json') ? await response.json() : null
 
   if (!response.ok) {
-    throw new ApiError(data?.error || `Permintaan gagal (${response.status})`, response.status, data)
+    throw new ApiError(
+      data?.error || `Permintaan gagal (${response.status})`,
+      response.status,
+      data,
+    )
   }
 
   if (data?.csrfToken) setCsrfToken(data.csrfToken)
@@ -87,15 +91,25 @@ export const adminApi = {
       body: data,
     }),
   deleteProject: (id) => apiFetch(`/admin/projects/${id}`, { method: 'DELETE' }),
-  uploadMedia: (files) => {
+  uploadMedia: (files, { folder = '', paths = [] } = {}) => {
     const form = new FormData()
     files.forEach((file) => form.append('files', file))
+    form.append('folder', folder)
+    form.append('paths', JSON.stringify(paths))
     return apiFetch('/admin/media', { method: 'POST', form })
   },
+  renameMedia: (id, name) => apiFetch(`/admin/media/${id}`, { method: 'PATCH', body: { name } }),
+  moveMedia: (id, folder) => apiFetch(`/admin/media/${id}`, { method: 'PATCH', body: { folder } }),
+  moveMediaMany: (ids, folder) =>
+    apiFetch('/admin/media/move', { method: 'PATCH', body: { ids, folder } }),
+  createMediaFolder: (path) => apiFetch('/admin/media/folders', { method: 'POST', body: { path } }),
+  renameMediaFolder: (from, to) =>
+    apiFetch('/admin/media/folders', { method: 'PATCH', body: { from, to } }),
+  deleteMediaFolder: (path) =>
+    apiFetch(`/admin/media/folders?path=${encodeURIComponent(path)}`, { method: 'DELETE' }),
   deleteMedia: (id) => apiFetch(`/admin/media/${id}`, { method: 'DELETE' }),
   getSettings: () => apiFetch('/admin/settings'),
-  saveSettings: (settings) =>
-    apiFetch('/admin/settings', { method: 'PUT', body: { settings } }),
+  saveSettings: (settings) => apiFetch('/admin/settings', { method: 'PUT', body: { settings } }),
 }
 
 export default apiFetch

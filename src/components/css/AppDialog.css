@@ -1,0 +1,158 @@
+.app-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  background: rgba(8, 12, 20, 0.58);
+  backdrop-filter: blur(3px);
+  animation: app-dialog-fade 0.16s ease;
+}
+
+.app-dialog__card {
+  width: min(100%, 430px);
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.6rem 1.5rem 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.28);
+  outline: none;
+  animation: app-dialog-in 0.2s var(--ease);
+}
+
+.app-dialog__icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.2rem;
+}
+
+.app-dialog__icon.is-danger {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.app-dialog__title {
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
+}
+
+.app-dialog__message {
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.app-dialog__field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.app-dialog__field input {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.app-dialog__field input:focus {
+  outline: 0;
+  border-color: var(--brand);
+}
+
+.app-dialog__error {
+  font-size: 0.76rem;
+  color: var(--accent);
+}
+
+.app-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+}
+
+.app-dialog__btn {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.55rem 1rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.app-dialog__btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.app-dialog__btn.is-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.app-dialog__btn.is-primary:hover {
+  background: var(--brand-deep);
+  border-color: var(--brand-deep);
+  color: #fff;
+}
+
+.app-dialog__btn.is-danger {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.app-dialog__btn.is-danger:hover {
+  background: color-mix(in srgb, var(--accent) 85%, #000);
+  border-color: color-mix(in srgb, var(--accent) 85%, #000);
+  color: #fff;
+}
+
+@keyframes app-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes app-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-dialog__card {
+    padding: 1.35rem 1.15rem 1.1rem;
+  }
+
+  .app-dialog__actions {
+    flex-direction: column-reverse;
+  }
+
+  .app-dialog__btn {
+    width: 100%;
+  }
+}
