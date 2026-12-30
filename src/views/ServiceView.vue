@@ -2,16 +2,27 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { getRelatedServices, getService } from '@/data/services'
+import { rentalItems } from '@/data/rental-items'
 import { absoluteUrl, serviceSchema, useSeo } from '@/utils/seo'
+import { webpSrc } from '@/utils/format'
 import { useSettings, whatsappLink } from '@/utils/settings'
+import { keywordsForServiceSlug } from '@/utils/related-projects'
 import AreaCoverage from '@/components/AreaCoverage.vue'
 import ContactSection from '@/components/ContactSection.vue'
 import FaqSection from '@/components/FaqSection.vue'
+import PackageSimulator from '@/components/PackageSimulator.vue'
+import PageTrail from '@/components/PageTrail.vue'
+import RelatedProjects from '@/components/RelatedProjects.vue'
+import TestimonialSection from '@/components/TestimonialSection.vue'
 
 const route = useRoute()
 const { settings } = useSettings()
 const service = computed(() => getService(String(route.params.slug || '')))
 const related = computed(() => getRelatedServices(service.value))
+const relatedRentalItems = computed(() => {
+  if (!service.value) return []
+  return rentalItems.filter((item) => item.legacyServiceSlug === service.value.slug)
+})
 
 const seoStructuredData = computed(() => {
   if (!service.value) return null
@@ -57,11 +68,24 @@ const wa = computed(() =>
     <header class="service-hero">
       <div class="wrap service-hero__grid">
         <div class="service-hero__copy" v-reveal>
+          <PageTrail
+            :items="[
+              { label: 'Beranda', to: { path: '/', hash: '#layanan' } },
+              { label: 'Layanan', to: '/layanan' },
+              { label: service.name },
+            ]"
+          />
           <p class="eyebrow">{{ service.eyebrow }}</p>
           <h1 class="display service-hero__title">{{ service.heading }}</h1>
           <p class="lead">{{ service.lead }}</p>
           <div class="service-hero__actions">
-            <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+            <a
+              :href="wa"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-wa-placement="service"
+              class="btn btn--primary"
+            >
               Konsultasi via WhatsApp <span class="btn__arrow" aria-hidden="true">↗</span>
             </a>
             <RouterLink to="/layanan" class="btn btn--ghost">Layanan lain</RouterLink>
@@ -76,7 +100,7 @@ const wa = computed(() =>
         </div>
         <figure class="service-hero__media" v-reveal>
           <img
-            :src="service.image"
+            :src="webpSrc(service.image)"
             :alt="service.imageAlt"
             width="752"
             height="502"
@@ -95,7 +119,13 @@ const wa = computed(() =>
       </div>
       <div class="service-intro__text" v-reveal>
         <p v-for="paragraph in service.intro" :key="paragraph">{{ paragraph }}</p>
-        <a :href="wa" target="_blank" rel="noopener noreferrer" class="text-link">
+        <a
+          :href="wa"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-wa-placement="service"
+          class="text-link"
+        >
           Tanya ketersediaan jadwal <span aria-hidden="true">→</span>
         </a>
       </div>
@@ -128,6 +158,11 @@ const wa = computed(() =>
           <p>{{ item.text }}</p>
         </article>
       </div>
+      <p class="service-area__note" v-reveal>
+        <RouterLink to="/pricelist" class="text-link">
+          Lihat pricelist paket & simulator kebutuhan <span aria-hidden="true">→</span>
+        </RouterLink>
+      </p>
     </section>
 
     <section v-if="service.process" class="service-process">
@@ -167,6 +202,37 @@ const wa = computed(() =>
         </div>
       </div>
     </section>
+
+    <section v-if="relatedRentalItems.length" class="wrap service-item-hubs section">
+      <div class="service-item-hubs__head" v-reveal>
+        <p class="eyebrow">Detail per item & per kota</p>
+        <h2 class="h2">Layanan khusus tiap perlengkapan di wilayah Anda.</h2>
+      </div>
+      <ul class="service-item-hubs__list" v-reveal>
+        <li v-for="item in relatedRentalItems" :key="item.slug">
+          <RouterLink :to="`/layanan/${item.slug}`" class="service-item-hubs__hub">
+            {{ item.label }} <span aria-hidden="true">→</span>
+          </RouterLink>
+          <RouterLink :to="`/layanan/${item.slug}/wonosobo`" class="service-item-hubs__area">
+            di Wonosobo
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
+
+    <PackageSimulator />
+
+    <RelatedProjects
+      :keywords="keywordsForServiceSlug(service.slug)"
+      :item-label="service.navLabel || service.name"
+      area-name="Wonosobo"
+    />
+
+    <TestimonialSection
+      area-slug="wonosobo"
+      area-name="Wonosobo"
+      :title="`Ulasan klien layanan ${service.navLabel || service.name}.`"
+    />
 
     <FaqSection :items="service.faqs" :title="`FAQ ${service.name} di Wonosobo`" />
 

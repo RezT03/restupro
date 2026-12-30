@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { SERVER_ROOT, config } from './config.js'
 import { db, initDb, withTransaction } from './db.js'
 import { normalizeRichText } from './rich-text.js'
+import { defaultPricelist, normalizePricelist } from './pricelist-data.js'
 
 export const DATA_DIR = path.join(SERVER_ROOT, 'data')
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
@@ -31,6 +32,10 @@ export const defaultSettings = () => ({
       url: 'https://www.tiktok.com/@restuprodctn',
     },
   ],
+  // Jam buka dibiarkan kosong sampai pemilik usaha mengisi jam yang benar (tidak mengarang).
+  openingHours: '',
+  googleReviewUrl: '',
+  pricelist: defaultPricelist(),
 })
 
 export async function initStore() {
@@ -191,6 +196,9 @@ function normalizeStoredSettings(input = {}) {
   merged.socials = socials
 
   if (!Array.isArray(merged.phones) || !merged.phones.length) merged.phones = canonical.phones
+  merged.openingHours = String(merged.openingHours || '')
+  merged.googleReviewUrl = String(merged.googleReviewUrl || '')
+  merged.pricelist = normalizePricelist(merged.pricelist)
   return merged
 }
 

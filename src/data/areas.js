@@ -9,55 +9,77 @@
 export const AREA_OFFERINGS = [
   {
     key: 'sound',
+    itemSlug: 'sewa-sound-system',
     label: 'Sewa Sound System',
     keyword: 'sewa sound system',
     description:
       'Tata suara untuk hajatan, seminar, konser, dan acara instansi, lengkap dengan operator dan backup perangkat.',
-    to: '/layanan/sewa-sound-system-wonosobo',
+    to: '/layanan/sewa-sound-system',
   },
   {
     key: 'tenda',
+    itemSlug: 'sewa-tenda',
     label: 'Sewa Tenda & Kursi Futura',
     keyword: 'sewa kursi futura',
     description:
       'Tenda roder dan sarnafil, kursi futura, meja, serta alat pesta untuk hajatan, wedding, dan acara keluarga.',
-    to: '/layanan/sewa-tenda-alat-pesta-wonosobo',
+    to: '/layanan/sewa-tenda',
   },
   {
     key: 'lighting',
+    itemSlug: 'sewa-lighting',
     label: 'Sewa Lighting, Panggung & Perlengkapan Event',
     keyword: 'sewa lighting',
     description:
       'Lighting panggung, rigging, LED screen, genset, dan barikade untuk konser, seminar, dan festival.',
-    to: '/layanan/sewa-perlengkapan-event-wonosobo',
+    to: '/layanan/sewa-lighting',
   },
   {
     key: 'dekorasi',
+    itemSlug: 'jasa-dekorasi',
     label: 'Dekorasi Custom & Wedding',
     keyword: 'jasa dekorasi',
     description:
       'Dekorasi panggung, backdrop, gate masuk, booth pameran, dan area foto yang dibuat sesuai tema acara.',
-    to: '/layanan/dekorasi-custom-wonosobo',
+    to: '/layanan/jasa-dekorasi',
   },
   {
     key: 'eo',
+    itemSlug: 'event-organizer',
     label: 'EO & Event Organizer',
     keyword: 'EO',
     description:
       'Konsep acara, rundown, koordinasi vendor, dan tim teknis di lokasi dalam satu koordinasi.',
-    to: '/layanan/event-organizer-wonosobo',
+    to: '/layanan/event-organizer',
   },
 ]
 
-/** Kata kunci pencarian lokal yang ditampilkan sebagai chip di tiap halaman. */
-export function keywordLinks(name) {
+const AREA_NAME_SLUGS = {
+  Wonosobo: 'wonosobo',
+  Banjarnegara: 'banjarnegara',
+  Purwokerto: 'purwokerto',
+  Purbalingga: 'purbalingga',
+  Kebumen: 'kebumen',
+  Cilacap: 'cilacap',
+  Temanggung: 'temanggung',
+  Magelang: 'magelang',
+  Purworejo: 'purworejo',
+}
+
+/** Kata kunci pencarian lokal yang ditampilkan sebagai chip di tiap halaman wilayah. */
+export function keywordLinks(name, slug) {
+  const areaSlug = slug || AREA_NAME_SLUGS[name] || 'wonosobo'
+  const to = (itemSlug) => `/layanan/${itemSlug}/${areaSlug}`
   return [
-    { label: `Sewa sound system ${name}`, to: '/layanan/sewa-sound-system-wonosobo' },
-    { label: `Sewa kursi futura ${name}`, to: '/layanan/sewa-tenda-alat-pesta-wonosobo' },
-    { label: `Sewa tenda ${name}`, to: '/layanan/sewa-tenda-alat-pesta-wonosobo' },
-    { label: `Sewa lighting ${name}`, to: '/layanan/sewa-perlengkapan-event-wonosobo' },
-    { label: `EO ${name}`, to: '/layanan/event-organizer-wonosobo' },
-    { label: `Jasa dekorasi ${name}`, to: '/layanan/dekorasi-custom-wonosobo' },
+    { label: `Sewa sound system ${name}`, to: to('sewa-sound-system') },
+    { label: `Sewa lighting ${name}`, to: to('sewa-lighting') },
+    { label: `Sewa rigging ${name}`, to: to('sewa-rigging') },
+    { label: `Sewa tenda ${name}`, to: to('sewa-tenda') },
+    { label: `Sewa kursi futura ${name}`, to: to('sewa-kursi-futura') },
+    { label: `Sewa panggung ${name}`, to: to('sewa-panggung') },
+    { label: `Sewa LED screen ${name}`, to: to('sewa-led-screen') },
+    { label: `EO ${name}`, to: to('event-organizer') },
+    { label: `Jasa dekorasi ${name}`, to: to('jasa-dekorasi') },
   ]
 }
 
@@ -360,6 +382,11 @@ export const areas = [
     image: '/images/lighting.png',
   },
 ]
+
+// Pastikan chip kata kunci tiap wilayah selalu menuju URL item × wilayah yang sesuai.
+for (const area of areas) {
+  area.keywords = keywordLinks(area.name, area.slug)
+}
 
 export function getArea(slug) {
   return areas.find((area) => area.slug === slug) || null

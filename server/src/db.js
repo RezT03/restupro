@@ -187,6 +187,45 @@ export async function initDb() {
     /* cover_id sengaja tanpa FOREIGN KEY: shared hosting sering mencabut hak
        REFERENCES. deleteMedia() sudah membersihkan referensi secara manual. */
   `)
+
+  // Analitik klik WhatsApp tanpa PII: tidak ada kolom IP, nomor HP, atau referrer URL lengkap.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_clicks (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      placement VARCHAR(40) NOT NULL DEFAULT 'other',
+      path VARCHAR(200) NOT NULL DEFAULT '/',
+      item_slug VARCHAR(60) NOT NULL DEFAULT '',
+      area_slug VARCHAR(60) NOT NULL DEFAULT '',
+      referrer_type VARCHAR(20) NOT NULL DEFAULT 'direct',
+      device VARCHAR(20) NOT NULL DEFAULT 'desktop',
+      created_at VARCHAR(30) NOT NULL,
+      INDEX idx_wa_clicks_created (created_at),
+      INDEX idx_wa_clicks_path (path)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS testimonials (
+      id CHAR(36) NOT NULL PRIMARY KEY,
+      author_name VARCHAR(100) NOT NULL,
+      author_role VARCHAR(120) NOT NULL DEFAULT '',
+      city VARCHAR(80) NOT NULL DEFAULT '',
+      quote TEXT NOT NULL,
+      rating TINYINT UNSIGNED NOT NULL DEFAULT 5,
+      source VARCHAR(40) NOT NULL DEFAULT 'Google',
+      item_slug VARCHAR(60) NOT NULL DEFAULT '',
+      area_slug VARCHAR(60) NOT NULL DEFAULT '',
+      event_date VARCHAR(10) NOT NULL DEFAULT '',
+      status ENUM('draft', 'published') NOT NULL DEFAULT 'published',
+      featured TINYINT(1) NOT NULL DEFAULT 0,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at VARCHAR(30) NOT NULL,
+      updated_at VARCHAR(30) NOT NULL,
+      INDEX idx_testimonials_status (status),
+      INDEX idx_testimonials_item (item_slug),
+      INDEX idx_testimonials_area (area_slug)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `)
 }
 
 export function db() {

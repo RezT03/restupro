@@ -1,9 +1,17 @@
 <script setup>
+import { ref } from 'vue'
+
 defineProps({
   items: { type: Array, default: () => [] },
   title: { type: String, default: 'Pertanyaan yang sering diajukan' },
   eyebrow: { type: String, default: 'FAQ' },
 })
+
+const openKey = ref('')
+
+function toggle(key) {
+  openKey.value = openKey.value === key ? '' : key
+}
 </script>
 
 <template>
@@ -18,13 +26,32 @@ defineProps({
         </p>
       </div>
       <div class="faq__list">
-        <details v-for="item in items" :key="item.question" class="faq__item" v-reveal>
-          <summary>
+        <div
+          v-for="item in items"
+          :key="item.question"
+          class="faq__item"
+          :class="{ 'is-open': openKey === item.question }"
+          v-reveal
+        >
+          <button
+            :id="`faq-q-${item.question}`"
+            type="button"
+            class="faq__question"
+            :aria-expanded="openKey === item.question"
+            @click="toggle(item.question)"
+          >
             <h3>{{ item.question }}</h3>
-            <span aria-hidden="true">+</span>
-          </summary>
-          <p>{{ item.answer }}</p>
-        </details>
+            <span class="faq__icon" aria-hidden="true">
+              <span class="faq__icon-v"></span>
+              <span class="faq__icon-h"></span>
+            </span>
+          </button>
+          <div class="faq__answer" :aria-hidden="openKey !== item.question">
+            <div class="faq__answer-inner">
+              <p>{{ item.answer }}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>

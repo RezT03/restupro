@@ -2,11 +2,16 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { homeFaqs, services } from '@/data/services'
+import { rentalItems } from '@/data/rental-items'
+import { areas } from '@/data/areas'
 import { faqSchema, useSeo } from '@/utils/seo'
 import { useSettings, whatsappLink } from '@/utils/settings'
 import AreaCoverage from '@/components/AreaCoverage.vue'
 import ContactSection from '@/components/ContactSection.vue'
 import FaqSection from '@/components/FaqSection.vue'
+import PackageSimulator from '@/components/PackageSimulator.vue'
+import PageTrail from '@/components/PageTrail.vue'
+import RelatedProjects from '@/components/RelatedProjects.vue'
 
 const { settings } = useSettings()
 
@@ -38,6 +43,9 @@ const wa = computed(() =>
   <div class="services-index">
     <header class="services-index__hero">
       <div class="wrap">
+        <PageTrail
+          :items="[{ label: 'Beranda', to: { path: '/', hash: '#layanan' } }, { label: 'Layanan' }]"
+        />
         <p class="eyebrow" v-reveal>Layanan Restu Production</p>
         <h1 class="display" v-reveal>
           Sewa perlengkapan event<br /><em>dan dekorasi custom dari Wonosobo.</em>
@@ -48,9 +56,16 @@ const wa = computed(() =>
           Temanggung, Magelang, Purworejo, dan area Jawa Tengah lainnya.
         </p>
         <div class="services-index__actions" v-reveal>
-          <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+          <a
+            :href="wa"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-wa-placement="layanan"
+            class="btn btn--primary"
+          >
             Konsultasi kebutuhan acara <span class="btn__arrow" aria-hidden="true">↗</span>
           </a>
+          <RouterLink to="/pricelist" class="btn btn--ghost">Pricelist paket</RouterLink>
           <RouterLink to="/wilayah" class="btn btn--ghost">Jangkauan wilayah</RouterLink>
           <RouterLink to="/project" class="btn btn--ghost">Lihat portofolio</RouterLink>
         </div>
@@ -78,7 +93,42 @@ const wa = computed(() =>
       </article>
     </section>
 
+    <section class="services-matrix section">
+      <div class="wrap">
+        <div class="services-matrix__head" v-reveal>
+          <p class="eyebrow">Perlengkapan per item & kota</p>
+          <h2 class="h2">Halaman khusus tiap perlengkapan di tiap wilayah.</h2>
+          <p class="lead">
+            Cari langsung layanan seperti sewa sound system Banjarnegara, sewa tenda Purwokerto,
+            atau rental lighting Kebumen. Pilih item lalu klik kota acara Anda.
+          </p>
+        </div>
+
+        <div class="services-matrix__list">
+          <div v-for="item in rentalItems" :key="item.slug" class="services-matrix__row" v-reveal>
+            <div class="services-matrix__item">
+              <h3>
+                <RouterLink :to="`/layanan/${item.slug}`">{{ item.label }}</RouterLink>
+              </h3>
+              <p>{{ item.summary }}</p>
+            </div>
+            <ul class="services-matrix__areas">
+              <li v-for="area in areas" :key="area.slug">
+                <RouterLink :to="`/layanan/${item.slug}/${area.slug}`">
+                  {{ item.label }} {{ area.name }}
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <AreaCoverage />
+
+    <PackageSimulator />
+
+    <RelatedProjects eyebrow="Portofolio proyek" />
 
     <FaqSection :items="homeFaqs" title="Pertanyaan seputar layanan & wilayah" />
 

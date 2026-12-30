@@ -15,11 +15,16 @@ di `public/images/` tetap dipakai. Untuk konten proyek, silakan unggah foto Anda
 | Favicon modern | 512×512 PNG + ICO | PNG/ICO | Saat ini hanya `favicon.ico` |
 | Foto tim (opsional, halaman Tentang) | 800×1000 | JPG/WebP | Belum dipakai; bisa ditambahkan later |
 
-## Optimasi aset lama (disarankan)
+## Optimasi aset lama (sudah dilakukan)
 
-- `public/images/barikade.png` ≈ 1,9 MB — paling berat. Sebaiknya dikonversi ke WebP (target < 250 KB).
-- `public/images/img.zip` ≈ 3,6 MB — duplikat dari 7 PNG, tidak dipakai aplikasi. Bisa dihapus dari `public/`
-  agar tidak ikut terdeploy.
+- `public/images/*.png` sudah dilengkapi versi **`.webp`** (lebar maks. 1200 px, kualitas 78, 49–140 KB) dan
+  PNG-nya dikompres ulang (125–457 KB). `barikade.png` turun dari ±1,9 MB menjadi ±450 KB dengan WebP ±140 KB.
+  Semua `<img>` di situs memakai WebP lewat `webpSrc()`; URL gambar di metadata SEO (`og:image`, schema)
+  tetap memakai `.png` agar kompatibel.
+- `public/images/img.zip` (±3,6 MB) **sudah dipindahkan keluar repository** (backup di
+  `C:\Users\ThinkPad\Documents\restupro-backup\img.zip`, PNG asli di `...\original-pngs\`) dan request
+  ke file `.zip`/arsip sekarang dijawab **404** oleh server maupun `.htaccess`. Jika di hosting masih ada
+  `public_html/images/img.zip` lama, hapus manual.
 - `public/images/icons/*.svg` dan `src/assets/logo.svg` tidak dipakai setelah redesign (font Material Icons
   sudah dihapus, diganti SVG inline). Boleh dibersihkan.
 

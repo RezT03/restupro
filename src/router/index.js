@@ -1,4 +1,5 @@
 import { createRouter } from 'vue-router'
+import { RENTAL_ITEM_SLUGS, canonicalPublicRedirect } from '../../server/src/seo-pages.js'
 import HomeView from '../views/HomeView.vue'
 
 export const routes = [
@@ -9,11 +10,33 @@ export const routes = [
     component: () => import('../views/ServiceIndexView.vue'),
     meta: { title: 'Layanan' },
   },
+  // Halaman induk per item (mis. /layanan/sewa-sound-system).
+  ...RENTAL_ITEM_SLUGS.map((slug) => ({
+    path: `/layanan/${slug}`,
+    name: `rental-hub-${slug}`,
+    component: () => import('../views/RentalItemHubView.vue'),
+    props: { slug },
+    meta: { title: 'Layanan' },
+  })),
+  // Halaman SEO per item × per wilayah (mis. /layanan/sewa-sound-system/banjarnegara).
+  {
+    path: '/layanan/:itemSlug/:areaSlug',
+    name: 'item-area',
+    component: () => import('../views/ItemAreaView.vue'),
+    meta: { title: 'Layanan' },
+  },
+  // 5 halaman layanan lama (/layanan/*-wonosobo) dan fallback slug satu segmen.
   {
     path: '/layanan/:slug',
     name: 'service-detail',
     component: () => import('../views/ServiceView.vue'),
     meta: { title: 'Layanan' },
+  },
+  {
+    path: '/pricelist',
+    name: 'pricelist',
+    component: () => import('../views/PricelistView.vue'),
+    meta: { title: 'Pricelist' },
   },
   {
     path: '/wilayah',
@@ -69,11 +92,16 @@ export const routes = [
     component: () => import('../views/AdminProjectEditorView.vue'),
     meta: { title: 'Ubah Proyek', bare: true, noindex: true },
   },
-  { path: '/:pathMatch(.*)*', redirect: '/' },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('../views/NotFoundView.vue'),
+    meta: { title: 'Halaman tidak ditemukan' },
+  },
 ]
 
 export function createAppRouter(history) {
-  return createRouter({
+  const router = createRouter({
     history,
     routes,
     scrollBehavior(to, from, savedPosition) {
@@ -84,6 +112,15 @@ export function createAppRouter(history) {
       return { top: 0 }
     },
   })
+
+  // Saat pengguna berpindah rute di sisi client, tetap arahkan alias/non-canonical ke URL resmi.
+  router.beforeEach((to) => {
+    const target = canonicalPublicRedirect(to.path)
+    if (target) return { path: target, query: to.query, hash: to.hash, replace: true }
+    return true
+  })
+
+  return router
 }
 
 export default createAppRouter

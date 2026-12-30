@@ -8,7 +8,7 @@ import { services } from '@/data/services'
     <div class="wrap">
       <div class="services__head" v-reveal>
         <div>
-          <p class="eyebrow">Layanan</p>
+          <p class="eyebrow">01 / Layanan</p>
           <h2 class="h2">Satu tim untuk alat acara<br /><em>dan dekorasi custom.</em></h2>
         </div>
         <p class="services__intro">

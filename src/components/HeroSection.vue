@@ -43,7 +43,13 @@ const facts = [
           kabupaten/kota sekitarnya.
         </p>
         <div class="hero__actions">
-          <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+          <a
+            :href="wa"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-wa-placement="hero"
+            class="btn btn--primary"
+          >
             Konsultasi gratis <span class="btn__arrow" aria-hidden="true">↗</span>
           </a>
           <RouterLink to="/project" class="btn btn--ghost">Lihat hasil kerja kami</RouterLink>
@@ -62,7 +68,7 @@ const facts = [
       <div class="hero__visual" v-reveal>
         <div class="hero__frame">
           <img
-            src="/images/hero.png"
+            src="/images/hero.webp"
             alt="Tata suara dan perlengkapan panggung yang disiapkan Restu Production"
             width="752"
             height="502"

@@ -4,7 +4,9 @@ import { RouterView, useRoute } from 'vue-router'
 import Navbar from './components/Navbar.vue'
 import Footer from './components/Footer.vue'
 import AppDialog from './components/AppDialog.vue'
+import StickyWaBar from './components/StickyWaBar.vue'
 import { useSettings } from './utils/settings'
+import { initWaTracking } from './utils/track-wa'
 
 const route = useRoute()
 const { load: loadSettings } = useSettings()
@@ -51,9 +53,12 @@ watch(
   },
 )
 
+let stopWaTracking = () => {}
+
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('restupro:settings-changed', onSettingsChanged)
+  stopWaTracking = initWaTracking()
   updateProgress()
   loadSettings()
   scrollToHash()
@@ -62,6 +67,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('restupro:settings-changed', onSettingsChanged)
+  stopWaTracking()
   clearTimeout(hashTimer)
 })
 </script>
@@ -86,6 +92,7 @@ onUnmounted(() => {
 
   <Footer v-if="!bare" />
 
+  <StickyWaBar v-if="!bare" />
   <AppDialog />
 </template>
 

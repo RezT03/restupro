@@ -2,10 +2,16 @@
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { AREA_OFFERINGS, getArea, getNearbyAreas } from '@/data/areas'
+import { rentalItems } from '@/data/rental-items'
 import { absoluteUrl, areaSchema, breadcrumbSchema, useSeo } from '@/utils/seo'
+import { webpSrc } from '@/utils/format'
 import { useSettings, whatsappLink } from '@/utils/settings'
 import ContactSection from '@/components/ContactSection.vue'
 import FaqSection from '@/components/FaqSection.vue'
+import PackageSimulator from '@/components/PackageSimulator.vue'
+import PageTrail from '@/components/PageTrail.vue'
+import RelatedProjects from '@/components/RelatedProjects.vue'
+import TestimonialSection from '@/components/TestimonialSection.vue'
 
 const route = useRoute()
 const { settings } = useSettings()
@@ -26,7 +32,10 @@ const seoStructuredData = computed(() => {
       name: area.value.name,
       path,
       description: area.value.description,
-      services: AREA_OFFERINGS,
+      services: AREA_OFFERINGS.map((item) => ({
+        ...item,
+        label: `${item.label} ${area.value.name}`,
+      })),
       faqs: area.value.faqs,
     }),
     breadcrumbSchema(breadcrumbs.value),
@@ -65,18 +74,24 @@ const wa = computed(() => {
     <header class="area-hero">
       <div class="wrap area-hero__grid">
         <div class="area-hero__copy" v-reveal>
-          <nav class="area-page__crumb" aria-label="Breadcrumb">
-            <RouterLink to="/">Beranda</RouterLink>
-            <span aria-hidden="true">/</span>
-            <RouterLink to="/wilayah">Jangkauan wilayah</RouterLink>
-            <span aria-hidden="true">/</span>
-            <span>{{ area.name }}</span>
-          </nav>
+          <PageTrail
+            :items="[
+              { label: 'Beranda', to: { path: '/', hash: '#area-layanan' } },
+              { label: 'Wilayah', to: '/wilayah' },
+              { label: area.name },
+            ]"
+          />
           <p class="eyebrow">Wilayah layanan · {{ area.group }}</p>
           <h1 class="display area-hero__title">{{ area.title }}</h1>
           <p class="lead">{{ area.lead }}</p>
           <div class="area-hero__actions">
-            <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+            <a
+              :href="wa"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-wa-placement="area"
+              class="btn btn--primary"
+            >
               Konsultasi via WhatsApp <span class="btn__arrow" aria-hidden="true">↗</span>
             </a>
             <RouterLink to="/wilayah" class="btn btn--ghost">Wilayah lain</RouterLink>
@@ -88,7 +103,7 @@ const wa = computed(() => {
         </div>
         <figure class="area-hero__media" v-reveal>
           <img
-            :src="area.image"
+            :src="webpSrc(area.image)"
             :alt="`Layanan sewa perlengkapan event dan EO Restu Production di ${area.name}`"
             width="752"
             height="502"
@@ -112,7 +127,13 @@ const wa = computed(() => {
             <RouterLink :to="item.to">{{ item.label }}</RouterLink>
           </li>
         </ul>
-        <a :href="wa" target="_blank" rel="noopener noreferrer" class="text-link">
+        <a
+          :href="wa"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-wa-placement="area"
+          class="text-link"
+        >
           Tanya ketersediaan jadwal di {{ area.name }} <span aria-hidden="true">→</span>
         </a>
       </div>
@@ -128,14 +149,25 @@ const wa = computed(() => {
           <RouterLink
             v-for="item in AREA_OFFERINGS"
             :key="item.key"
-            :to="item.to"
+            :to="item.itemSlug ? `/layanan/${item.itemSlug}/${area.slug}` : item.to"
             class="area-offerings__card"
             v-reveal
           >
             <h3>{{ item.label }} {{ area.name }}</h3>
             <p>{{ item.description }}</p>
-            <span>Lihat detail <span aria-hidden="true">→</span></span>
+            <span>Lihat detail di {{ area.name }} <span aria-hidden="true">→</span></span>
           </RouterLink>
+        </div>
+
+        <div class="area-item-directory" v-reveal>
+          <h3>Semua item sewa & jasa di {{ area.name }}</h3>
+          <ul>
+            <li v-for="item in rentalItems" :key="item.slug">
+              <RouterLink :to="`/layanan/${item.slug}/${area.slug}`">
+                {{ item.label }} {{ area.name }}
+              </RouterLink>
+            </li>
+          </ul>
         </div>
       </div>
     </section>
@@ -161,9 +193,20 @@ const wa = computed(() => {
             Sebutkan tanggal, jenis acara, dan jumlah tamu. Kami bantu susun kombinasi sound system,
             tenda, kursi futura, lighting, dekorasi, dan kebutuhan EO.
           </p>
-          <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+          <a
+            :href="wa"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-wa-placement="area"
+            class="btn btn--primary"
+          >
             Chat via WhatsApp <span class="btn__arrow" aria-hidden="true">↗</span>
           </a>
+          <p class="area-coverage__pricelist">
+            <RouterLink to="/pricelist" class="text-link">
+              Cek pricelist & simulator paket <span aria-hidden="true">→</span>
+            </RouterLink>
+          </p>
         </aside>
       </div>
     </section>
@@ -195,6 +238,12 @@ const wa = computed(() => {
         </RouterLink>
       </div>
     </section>
+
+    <PackageSimulator :initial-area-slug="area.slug" />
+
+    <RelatedProjects :area-name="area.name" :coverage="area.coverage" />
+
+    <TestimonialSection :area-slug="area.slug" :area-name="area.name" />
 
     <FaqSection
       :items="area.faqs"

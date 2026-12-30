@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { badRequest } from './http.js'
 import { normalizeRichText, richTextLength } from './rich-text.js'
+import { AREA_SLUGS, RENTAL_ITEM_SLUGS, canonicalRentalItemSlug } from './seo-pages.js'
+import { defaultPricelist, validatePricelistInput } from './pricelist-data.js'
+import { parseOpeningHours } from './business-hours.js'
 
 function sanitize(value, preserveNewlines = false) {
   const text = String(value ?? '')
@@ -160,6 +163,19 @@ export function validateSettings(input) {
   const mapsUrl = field(data, 'mapsUrl', { max: 500 })
   if (!isSafeUrl(mapsUrl)) throw badRequest('Tautan Google Maps tidak valid.')
 
+  const googleReviewUrl = field(data, 'googleReviewUrl', { max: 500 })
+  if (!isSafeUrl(googleReviewUrl)) throw badRequest('Tautan ulasan Google tidak valid.')
+
+  const openingHours = field(data, 'openingHours', { max: 160 })
+  if (openingHours && !parseOpeningHours(openingHours).valid) {
+    throw badRequest('Format jam buka tidak valid. Contoh: Mo-Sa 08:00-17:00 atau Senin-Sabtu 08:00-17:00.')
+  }
+
+  const pricelistResult = validatePricelistInput(
+    data.pricelist === undefined ? defaultPricelist() : data.pricelist,
+  )
+  if (!pricelistResult.ok) throw badRequest(pricelistResult.error)
+
   const rawPhones = Array.isArray(data.phones) ? data.phones : []
   if (rawPhones.length > 10) throw badRequest('Maksimal 10 nomor telepon.')
   const phones = rawPhones
@@ -193,8 +209,74 @@ export function validateSettings(input) {
     email,
     location: field(data, 'location', { max: 120 }),
     mapsUrl,
+    googleReviewUrl,
+    openingHours,
     whatsappMessage: field(data, 'whatsappMessage', { max: 300 }),
     phones,
     socials,
+    pricelist: pricelistResult.value,
+  }
+}
+
+const TESTIMONIAL_ITEM_SET = new Set(RENTAL_ITEM_SLUGS)
+const TESTIMONIAL_AREA_SET = new Set(AREA_SLUGS)
+
+/** Validasi testimoni asli dari klien. Tidak pernah membuat AggregateRating/Review schema. */
+export function validateTestimonial(input, existing = null) {
+  if (!input || typeof input !== 'object') throw badRequest('Data testimoni tidak valid.')
+
+  const authorName = field(input, 'authorName', { required: true, max: 100 })
+  const quote = field(input, 'quote', { required: true, max: 1200, preserveNewlines: true })
+
+  let rating = input.rating === undefined || input.rating === '' ? 5 : Number(input.rating)
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw badRequest('Rating testimoni harus bilangan bulat 1–5.')
+  }
+
+  let itemSlug = sanitize(input.itemSlug || '').toLowerCase()
+  if (itemSlug) {
+    itemSlug = canonicalRentalItemSlug(itemSlug)
+    if (!TESTIMONIAL_ITEM_SET.has(itemSlug)) throw badRequest('Slug layanan/item testimoni tidak dikenal.')
+  }
+
+  const areaSlug = sanitize(input.areaSlug || '').toLowerCase()
+  if (areaSlug && !TESTIMONIAL_AREA_SET.has(areaSlug)) {
+    throw badRequest('Slug wilayah testimoni tidak dikenal.')
+  }
+
+  let eventDate = field(input, 'eventDate', { max: 10 })
+  if (
+    eventDate &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
+      Number.isNaN(Date.parse(`${eventDate}T00:00:00Z`)) ||
+      new Date(`${eventDate}T00:00:00Z`).toISOString().slice(0, 10) !== eventDate)
+  ) {
+    throw badRequest('Tanggal testimoni tidak valid (format YYYY-MM-DD).')
+  }
+
+  const status = input.status === 'draft' ? 'draft' : input.status === 'published' ? 'published' : null
+  if (!status) throw badRequest('Status testimoni harus published atau draft.')
+
+  const sortOrderRaw = input.sortOrder === undefined || input.sortOrder === '' ? 0 : Number(input.sortOrder)
+  if (!Number.isInteger(sortOrderRaw) || sortOrderRaw < 0 || sortOrderRaw > 9999) {
+    throw badRequest('Urutan tampil (sortOrder) harus angka 0–9999.')
+  }
+
+  return {
+    id: existing?.id,
+    authorName,
+    authorRole: field(input, 'authorRole', { max: 120 }),
+    city: field(input, 'city', { max: 80 }),
+    quote,
+    rating,
+    source: field(input, 'source', { max: 40, fallback: 'Google' }) || 'Google',
+    itemSlug,
+    areaSlug,
+    eventDate,
+    status,
+    featured: input.featured === true || input.featured === 'true',
+    sortOrder: sortOrderRaw,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   }
 }

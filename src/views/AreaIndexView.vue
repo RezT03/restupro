@@ -6,6 +6,7 @@ import { absoluteUrl, breadcrumbSchema, faqSchema, useSeo } from '@/utils/seo'
 import { useSettings, whatsappLink } from '@/utils/settings'
 import ContactSection from '@/components/ContactSection.vue'
 import FaqSection from '@/components/FaqSection.vue'
+import PageTrail from '@/components/PageTrail.vue'
 
 const { settings } = useSettings()
 const groups = groupedAreas()
@@ -76,11 +77,12 @@ const wa = computed(() =>
   <div class="area-index">
     <header class="area-index__hero">
       <div class="wrap">
-        <nav class="area-index__crumb" aria-label="Breadcrumb" v-reveal>
-          <RouterLink to="/">Beranda</RouterLink>
-          <span aria-hidden="true">/</span>
-          <span>Jangkauan wilayah</span>
-        </nav>
+        <PageTrail
+          :items="[
+            { label: 'Beranda', to: { path: '/', hash: '#area-layanan' } },
+            { label: 'Wilayah' },
+          ]"
+        />
         <p class="eyebrow" v-reveal>Jangkauan wilayah</p>
         <h1 class="display" v-reveal>
           Sewa sound system, tenda, kursi futura,<br /><em>lighting, dan EO dari Wonosobo.</em>
@@ -90,10 +92,17 @@ const wa = computed(() =>
           layanan, jangkauan kecamatan, dan kata kunci pencarian yang relevan.
         </p>
         <div class="area-index__actions" v-reveal>
-          <a :href="wa" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+          <a
+            :href="wa"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-wa-placement="wilayah"
+            class="btn btn--primary"
+          >
             Konsultasi kebutuhan acara <span class="btn__arrow" aria-hidden="true">↗</span>
           </a>
           <RouterLink to="/layanan" class="btn btn--ghost">Lihat semua layanan</RouterLink>
+          <RouterLink to="/pricelist" class="btn btn--ghost">Pricelist paket</RouterLink>
         </div>
         <ul class="area-index__keywords" v-reveal>
           <li v-for="item in popularKeywords" :key="item.label">

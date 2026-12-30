@@ -20,7 +20,7 @@ const featuredAreas = computed(() =>
     <div class="wrap">
       <div class="area__head" v-reveal>
         <div>
-          <p class="eyebrow">Jangkauan wilayah</p>
+          <p class="eyebrow">04 / Wilayah</p>
           <h2 class="h2">Dari Wonosobo,<br /><em>menjangkau Jawa Tengah.</em></h2>
         </div>
         <p>

@@ -910,3 +910,223 @@ input[type='checkbox'] {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Panel pricelist, testimoni, dan statistik WhatsApp */
+.admin__block {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+
+.admin__hint {
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+.admin__hint code {
+  font-size: 0.76rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.admin__price-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.admin__price-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.admin__price-group-head input {
+  flex: 1 1 220px;
+}
+
+.admin__price-group-head select {
+  flex: 1 1 200px;
+}
+
+.admin__price-item {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr 1fr 1.6fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.admin__testimonial-actions {
+  margin: 1.2rem 0;
+}
+
+.admin__testimonial-quote {
+  max-width: 34ch;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.admin__testimonial-quote small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--ink-faint);
+}
+
+.admin__wa-controls {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.admin__wa-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.8rem;
+}
+
+.admin__wa-cards article {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 1.1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin__wa-cards span {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+
+.admin__wa-cards strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.admin__wa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2rem;
+}
+
+.admin__wa-block {
+  min-width: 0;
+}
+
+.admin__wa-chart {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 150px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-x: auto;
+}
+
+.admin__wa-bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 10px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  gap: 2px;
+}
+
+.admin__wa-bar-fill {
+  width: 100%;
+  min-height: 2px;
+  background: var(--brand);
+  border-radius: 2px 2px 0 0;
+}
+
+.admin__wa-bar-count {
+  font-size: 0.6rem;
+  color: var(--ink-faint);
+  order: -1;
+}
+
+.admin__wa-bar-date {
+  display: none;
+}
+
+.admin__wa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.admin__wa-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+}
+
+.admin__wa-list-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.admin__wa-list-track {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.admin__wa-list-fill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+}
+
+.admin__wa-list-count {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+.admin__wa-list-empty {
+  display: block !important;
+  color: var(--ink-faint);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .admin__wa-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin__wa-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin__price-item {
+    grid-template-columns: 1fr 1fr;
+  }
+}

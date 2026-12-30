@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useSeo } from '@/utils/seo'
 import { useSettings } from '@/utils/settings'
+import PageTrail from '@/components/PageTrail.vue'
 
 useSeo({
   title: 'Invoice',
@@ -31,6 +32,9 @@ function checkInvoice() {
   <div class="invoice">
     <header class="invoice__hero">
       <div class="wrap">
+        <PageTrail
+          :items="[{ label: 'Beranda', to: { path: '/', hash: '#contact' } }, { label: 'Invoice' }]"
+        />
         <p class="eyebrow" v-reveal>Layanan invoice</p>
         <h1 class="display" v-reveal>Administrasi yang rapi,<br /><em>acara tetap fokus.</em></h1>
         <p class="lead" v-reveal>

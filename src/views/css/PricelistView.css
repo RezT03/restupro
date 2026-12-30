@@ -1,0 +1,279 @@
+.pricelist-hero {
+  padding: clamp(7.5rem, 14vw, 11rem) 0 clamp(3.5rem, 7vw, 5.5rem);
+  background: var(--surface);
+}
+
+.pricelist-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+}
+
+.pricelist-hero__title {
+  margin-top: 1.1rem;
+  max-width: 18ch;
+}
+
+.pricelist-hero .lead {
+  margin-top: 1.4rem;
+  max-width: 62ch;
+}
+
+.pricelist-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-top: 1.8rem;
+}
+
+.pricelist-hero__aside {
+  padding: 1.6rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.pricelist-hero__aside h2 {
+  font-size: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.pricelist-hero__aside ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.pricelist-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: clamp(2rem, 4vw, 3rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.pricelist-jump__link {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.pricelist-jump__link:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.pricelist-groups {
+  padding-block: clamp(3rem, 6vw, 5rem);
+}
+
+.pricelist-group {
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  scroll-margin-top: 95px;
+}
+
+.pricelist-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 1.3rem;
+}
+
+.pricelist-group__head h2 {
+  margin-top: 0.6rem;
+}
+
+.pricelist-group__note {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  max-width: 70ch;
+}
+
+.pricelist-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.pricelist-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+
+.pricelist-table th {
+  text-align: left;
+  padding: 0.95rem 1.2rem;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-faint);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.pricelist-table__th-action,
+.pricelist-table__action {
+  text-align: right;
+}
+
+.pricelist-table td {
+  padding: 1.15rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.pricelist-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.pricelist-table__name {
+  width: 48%;
+}
+
+.pricelist-table__name strong {
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+.pricelist-table__name p {
+  margin-top: 0.4rem;
+  font-size: 0.83rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.pricelist-table__unit {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.pricelist-price {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.pricelist-price--quote {
+  font-weight: 600;
+  color: var(--brand);
+  font-size: 0.86rem;
+}
+
+.pricelist-wa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brand);
+  white-space: nowrap;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.pricelist-wa:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.pricelist-note {
+  padding: 1.4rem 1.6rem;
+  border-left: 3px solid var(--brand);
+  background: var(--brand-soft);
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  color: var(--ink);
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.pricelist-cross {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.pricelist-cross__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: start;
+}
+
+.pricelist-cross__grid h2 {
+  margin-top: 1rem;
+}
+
+.pricelist-cross__text {
+  margin-top: 0.9rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.pricelist-cross__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  margin-top: 1.2rem;
+}
+
+.pricelist-cross__areas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pricelist-cross__areas a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.pricelist-cross__areas a:hover {
+  color: var(--brand);
+}
+
+@media (max-width: 900px) {
+  .pricelist-hero__grid,
+  .pricelist-cross__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricelist-cross__areas {
+    grid-template-columns: 1fr;
+  }
+
+  .pricelist-hero__actions .btn {
+    width: 100%;
+  }
+}

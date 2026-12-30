@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useSettings, whatsappLink } from '../utils/settings'
+import { webpSrc } from '../utils/format'
 
 const { settings } = useSettings()
 
@@ -103,7 +104,7 @@ const progressStyle = computed(() => ({ width: `${Math.max(percent.value, 8)}%` 
     <div class="wrap">
       <div class="equipment__head" v-reveal>
         <div>
-          <p class="eyebrow">01 / Perlengkapan</p>
+          <p class="eyebrow">02 / Perlengkapan</p>
           <h2 class="h2">Alat yang tepat,<br />suasana yang pas.</h2>
         </div>
         <div class="equipment__aside">
@@ -133,7 +134,7 @@ const progressStyle = computed(() => ({ width: `${Math.max(percent.value, 8)}%` 
         <article v-for="(item, i) in equipment" :key="item.name" class="equip" v-reveal>
           <div class="equip__media">
             <img
-              :src="item.image"
+              :src="webpSrc(item.image)"
               :alt="item.alt"
               :loading="i < 2 ? 'eager' : 'lazy'"
               decoding="async"

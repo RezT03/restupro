@@ -13,7 +13,7 @@ export function createApp(router, initialState = {}) {
   const app = createSSRApp(App)
   const appState = createAppState(initialState)
   const settingsState = createSettingsState(initialState.settings)
-  const seoHead = createSeoHead()
+  const seoHead = createSeoHead(settingsState.settings.value)
 
   app.provide(APP_STATE_KEY, appState)
   app.provide(SETTINGS_KEY, settingsState)

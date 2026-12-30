@@ -230,6 +230,11 @@
   margin-bottom: 1.3rem;
 }
 
+.area-coverage__pricelist {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+}
+
 .area-nearby {
   background: var(--surface);
 }
@@ -291,6 +296,41 @@
 .area-nearby__home {
   display: inline-flex;
   margin-top: 2rem;
+}
+
+.area-item-directory {
+  margin-top: clamp(2rem, 4vw, 3rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.area-item-directory h3 {
+  font-size: 1.05rem;
+  margin-bottom: 1rem;
+}
+
+.area-item-directory ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.area-item-directory a {
+  display: inline-block;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--paper);
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.area-item-directory a:hover {
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .area-missing {

@@ -28,7 +28,7 @@ onMounted(async () => {
     <div class="wrap">
       <div class="preview__head" v-reveal>
         <div>
-          <p class="eyebrow">04 / Proyek</p>
+          <p class="eyebrow">05 / Proyek</p>
           <h2 class="h2">Pekerjaan yang sudah kami handle.</h2>
         </div>
         <RouterLink to="/project" class="text-link"

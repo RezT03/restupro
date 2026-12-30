@@ -1,4 +1,6 @@
 import { inject, watchEffect } from 'vue'
+import { parseOpeningHours } from '../../server/src/business-hours.js'
+import { SETTINGS_KEY } from './settings'
 
 export const SITE_URL = 'https://restuproduction.com'
 export const DEFAULT_IMAGE = '/images/hero.png'
@@ -170,11 +172,31 @@ function normalizeStructuredData(value) {
   })
 }
 
+/**
+ * Salinan LocalBusiness per pemanggilan (tidak pernah memutasi konstanta bersama,
+ * sehingga settings request A tidak pernah bocor ke request SSR B).
+ */
+export function buildLocalBusiness(settings = null) {
+  const business = {
+    ...LOCAL_BUSINESS,
+    address: { ...LOCAL_BUSINESS.address },
+  }
+  if (settings?.mapsUrl) {
+    business.hasMap = settings.mapsUrl
+  }
+  const hours = settings?.openingHours ? parseOpeningHours(settings.openingHours) : null
+  if (hours?.valid) {
+    business.openingHours = hours.schemaText
+    business.openingHoursSpecification = hours.specification
+  }
+  return business
+}
+
 /** Satu graph berisi entitas bisnis + data khusus rute. */
-export function buildJsonLd(extra) {
+export function buildJsonLd(extra, settings = null) {
   return {
     '@context': 'https://schema.org',
-    '@graph': [ORGANIZATION, LOCAL_BUSINESS, WEBSITE, ...normalizeStructuredData(extra)],
+    '@graph': [ORGANIZATION, buildLocalBusiness(settings), WEBSITE, ...normalizeStructuredData(extra)],
   }
 }
 
@@ -225,6 +247,49 @@ export function areaSchema({ name, path, description, services = [], faqs = [] }
   return nodes
 }
 
+/** Schema layanan spesifik satu item di satu wilayah (areaServed tidak digeneralisasi). */
+export function localItemServiceSchema({
+  title,
+  serviceType,
+  description,
+  path,
+  areaName,
+  coverage = [],
+  faqs = [],
+}) {
+  const areaServed = [
+    {
+      '@type': 'AdministrativeArea',
+      name: areaName,
+      containedInPlace: { '@type': 'AdministrativeArea', name: 'Jawa Tengah' },
+    },
+    ...coverage.slice(0, 6).map((place) => ({
+      '@type': 'AdministrativeArea',
+      name: place,
+      containedInPlace: { '@type': 'AdministrativeArea', name: areaName },
+    })),
+  ]
+  const nodes = [
+    {
+      '@type': 'Service',
+      '@id': `${absoluteUrl(path)}#service`,
+      name: title,
+      serviceType: serviceType || title,
+      description,
+      url: absoluteUrl(path),
+      provider: { '@id': `${SITE_URL}/#business` },
+      areaServed,
+      availableChannel: {
+        '@type': 'ServiceChannel',
+        serviceUrl: absoluteUrl(path),
+        availableLanguage: ['id'],
+      },
+    },
+  ]
+  if (faqs.length) nodes.push(faqSchema(faqs))
+  return nodes
+}
+
 export function breadcrumbSchema(items = []) {
   return {
     '@type': 'BreadcrumbList',
@@ -251,7 +316,7 @@ export function faqSchema(faqs = []) {
   }
 }
 
-export function createSeoHead() {
+export function createSeoHead(settings = null) {
   return {
     title: `${DEFAULT_TITLE} — ${BUSINESS_NAME}`,
     description: DEFAULT_DESCRIPTION,
@@ -259,11 +324,11 @@ export function createSeoHead() {
     image: `${SITE_URL}${DEFAULT_IMAGE}`,
     type: 'website',
     robots: 'index, follow, max-image-preview:large',
-    jsonLd: buildJsonLd(),
+    jsonLd: buildJsonLd(null, settings),
   }
 }
 
-function buildSeo(options = {}) {
+function buildSeo(options = {}, settings = null) {
   const {
     title = DEFAULT_TITLE,
     description = DEFAULT_DESCRIPTION,
@@ -285,7 +350,7 @@ function buildSeo(options = {}) {
     image: imageUrl,
     type,
     robots: noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
-    jsonLd: buildJsonLd(structuredData),
+    jsonLd: buildJsonLd(structuredData, settings),
   }
 }
 
@@ -357,10 +422,11 @@ export const SEO_KEY = Symbol('restupro-seo-head')
  */
 export function useSeo(options = {}) {
   const head = inject(SEO_KEY, null)
+  const settingsState = inject(SETTINGS_KEY, null)
 
   const apply = () => {
     const value = typeof options === 'function' ? options() : options
-    const next = buildSeo(value)
+    const next = buildSeo(value, settingsState?.settings?.value || null)
     if (head) {
       Object.assign(head, next)
     }

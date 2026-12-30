@@ -19,6 +19,9 @@ export default defineConfig({
   },
   build: {
     ssr: 'src/entry-server.js',
+    // SSR bundle hanya berisi JS server; jangan salin ulang public/ (gambar & zip)
+    // ke dist/ssr/ agar ukuran build kecil dan aset tidak tersaji ganda.
+    copyPublicDir: false,
     outDir: 'dist/ssr',
     emptyOutDir: true,
     target: 'node20',

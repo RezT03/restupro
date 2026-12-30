@@ -76,6 +76,9 @@ export const publicApi = {
   },
   project: (slug) => apiFetch(`/projects/${encodeURIComponent(slug)}`),
   settings: () => apiFetch('/settings'),
+  testimonials: () => apiFetch('/testimonials'),
+  // keepalive:true (bukan sendBeacon) agar header CSRF/origin custom tetap terkirim dan req tak terpotong.
+  trackWa: (body) => apiFetch('/track/wa', { method: 'POST', body, keepalive: true }),
 }
 
 export const adminApi = {
@@ -110,6 +113,16 @@ export const adminApi = {
   deleteMedia: (id) => apiFetch(`/admin/media/${id}`, { method: 'DELETE' }),
   getSettings: () => apiFetch('/admin/settings'),
   saveSettings: (settings) => apiFetch('/admin/settings', { method: 'PUT', body: { settings } }),
+  waStats: (days = 30) =>
+    apiFetch(`/admin/analytics/wa?days=${encodeURIComponent(String(days))}`),
+  testimonials: () => apiFetch('/admin/testimonials'),
+  saveTestimonial: (data, id) =>
+    apiFetch(id ? `/admin/testimonials/${encodeURIComponent(id)}` : '/admin/testimonials', {
+      method: id ? 'PUT' : 'POST',
+      body: data,
+    }),
+  deleteTestimonial: (id) =>
+    apiFetch(`/admin/testimonials/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
 
 export default apiFetch

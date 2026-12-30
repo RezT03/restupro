@@ -3,6 +3,8 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PROJECT_ROOT, config } from './config.js'
 import { getProjectBySlug, getSettings, listProjects, mediaMap, publicProject } from './store.js'
+import { resolvePublicRouteStatus } from './seo-pages.js'
+import { listTestimonials } from './testimonials.js'
 
 const SITE_URL = config.siteUrl || 'https://restuproduction.com'
 
@@ -56,6 +58,22 @@ async function projectList(limit) {
   return projects.map((project) => publicProject(project, media))
 }
 
+/** Versi ramping untuk blok proyek terkait (tanpa HTML content & array galeri). */
+async function projectPoolList(limit = 60) {
+  const projects = await projectList(limit)
+  return projects.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    category: p.category,
+    location: p.location,
+    eventDate: p.eventDate,
+    excerpt: p.excerpt,
+    featured: p.featured,
+    cover: p.cover ? { url: p.cover.url, thumbUrl: p.cover.thumbUrl, alt: p.cover.alt } : null,
+  }))
+}
+
 /**
  * Data awal untuk HTML pertama. Semua konten katalog/proyek diambil langsung
  * dari store server, bukan lewat fetch internal yang menambah latensi.
@@ -84,6 +102,25 @@ export async function buildInitialState(url) {
     const [media, projects] = await Promise.all([mediaMap(), projectList(20)])
     state.project = publicProject(project, media)
     state.relatedProjects = projects.filter((item) => item.id !== project.id).slice(0, 3)
+  }
+
+  // Testimoni published di-embed di SSR halaman publik agar terbaca crawler tanpa fetch tambahan.
+  if (!pathname.startsWith('/admin')) {
+    try {
+      state.testimonials = await listTestimonials({ publishedOnly: true, limit: 60 })
+    } catch {
+      state.testimonials = []
+    }
+  }
+
+  // Pool proyek published untuk blok "Proyek yang Pernah Kami Kerjakan" di halaman SEO.
+  if (
+    pathname === '/layanan' ||
+    pathname === '/pricelist' ||
+    pathname.startsWith('/layanan/') ||
+    pathname.startsWith('/wilayah/')
+  ) {
+    state.pageProjects = await projectPoolList(60)
   }
 
   return state
@@ -126,12 +163,27 @@ function injectApp(template, appHtml) {
   return template.replace(/<div id="app"[^>]*><\/div>/i, () => `<div id="app">${appHtml}</div>`)
 }
 
+/** Status HTTP rute publik (200 untuk halaman valid, 404 untuk slug tidak dikenal). */
+export async function resolveRouteStatus(url) {
+  const pathname = pathnameOf(url)
+  let projectMissing = false
+  if (pathname.startsWith('/project/')) {
+    const slug = pathname.slice('/project/'.length)
+    const project = slug ? await getProjectBySlug(slug, true) : null
+    projectMissing = !project
+  }
+  return resolvePublicRouteStatus(pathname, { projectMissing })
+}
+
 /** Render satu URL dan gabungkan dengan template index.html hasil build client. */
 export async function renderSsr({ url, staticDir, templateFile }) {
   const renderer = await loadRenderer(staticDir)
   if (!renderer?.render || !fs.existsSync(templateFile)) return null
 
   const state = await buildInitialState(url)
+  const status = resolvePublicRouteStatus(pathnameOf(url), {
+    projectMissing: Boolean(state.projectMissing),
+  })
   const result = await renderer.render(url, state)
   const template = fs.readFileSync(templateFile, 'utf8')
 
@@ -139,5 +191,5 @@ export async function renderSsr({ url, staticDir, templateFile }) {
   html = injectBeforeClosingHead(html, result.headHtml)
   html = injectApp(html, result.html)
   html = injectState(html, result.stateJson)
-  return html
+  return { html, status }
 }

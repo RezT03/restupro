@@ -28,6 +28,7 @@ export function securityHeaders(req, res, next) {
       "img-src 'self' data: blob: https:",
       "connect-src 'self' https://static.cloudflareinsights.com",
       "media-src 'self'",
+      'frame-src https://www.google.com https://maps.google.com https://www.google.co.id',
     ].join('; '),
   )
   if (config.isProduction) {

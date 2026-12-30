@@ -68,6 +68,80 @@
   background: var(--surface);
 }
 
+.services-matrix {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.services-matrix__head h2 {
+  margin-block: 1rem 1rem;
+}
+
+.services-matrix__head .lead {
+  max-width: 68ch;
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+}
+
+.services-matrix__list {
+  display: grid;
+  gap: 1.2rem;
+}
+
+.services-matrix__row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 1.5rem;
+  align-items: start;
+  padding: clamp(1.3rem, 2.4vw, 1.9rem);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.services-matrix__item h3 {
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.services-matrix__item h3 a:hover {
+  color: var(--brand);
+}
+
+.services-matrix__item p {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.services-matrix__areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.services-matrix__areas a {
+  display: inline-block;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  font-size: 0.76rem;
+  font-weight: 500;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.services-matrix__areas a:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+@media (max-width: 960px) {
+  .services-matrix__row {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 860px) {
   .services-index__item {
     grid-template-columns: 44px minmax(0, 1fr);

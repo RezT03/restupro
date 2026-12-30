@@ -9,21 +9,28 @@ const dark = ref(false)
 const scrolled = ref(false)
 const activeSection = ref('')
 
-const SECTION_IDS = ['equipment', 'approach', 'project', 'contact']
+// Urutan mengikuti urutan section di beranda.
+const SECTION_IDS = ['layanan', 'equipment', 'approach', 'area-layanan', 'project', 'contact']
 
 const links = [
   { label: 'Beranda', to: '/' },
-  { label: 'Layanan', to: { path: '/', hash: '#layanan'} },
-  { label: 'Wilayah', to: { path: '/', hash: '#area-layanan'} },
+  { label: 'Layanan', to: { path: '/', hash: '#layanan' } },
   { label: 'Perlengkapan', to: { path: '/', hash: '#equipment' } },
+  { label: 'Wilayah', to: { path: '/', hash: '#area-layanan' } },
   { label: 'Proyek', to: { path: '/', hash: '#project' } },
   { label: 'Kontak', to: { path: '/', hash: '#contact' } },
 ]
 
 const isActive = (to) => {
+  // Di luar beranda: sorot nav berdasarkan route yang mewakili section.
   if (route.path !== '/') {
-    if (typeof to !== 'string') return false
-    return to === '/' ? route.path === '/' : route.path.startsWith(to)
+    const hash = typeof to === 'string' ? '' : String(to.hash || '').replace('#', '')
+    if (hash === 'layanan') return route.path.startsWith('/layanan')
+    if (hash === 'area-layanan') return route.path.startsWith('/wilayah')
+    if (hash === 'project') return route.path.startsWith('/project')
+    if (hash === 'contact') return route.path === '/about' || route.path === '/invoice'
+    if (typeof to === 'string') return to === '/' ? route.path === '/' : route.path.startsWith(to)
+    return false
   }
   if (typeof to === 'string') return to === '/' && activeSection.value === 'home'
   return activeSection.value === String(to.hash || '').replace('#', '')

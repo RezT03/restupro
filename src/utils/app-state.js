@@ -13,6 +13,8 @@ export function createAppState(initial = {}) {
     projects: initial.projects ?? null,
     project: initial.project ?? null,
     relatedProjects: initial.relatedProjects ?? null,
+    pageProjects: initial.pageProjects ?? null,
+    testimonials: initial.testimonials ?? null,
     projectMissing: Boolean(initial.projectMissing),
     routePath: initial.routePath || '',
   })

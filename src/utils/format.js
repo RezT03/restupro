@@ -27,3 +27,15 @@ export function truncate(text, length = 120) {
     .trim()
   return plain.length > length ? `${plain.slice(0, length).trimEnd()}…` : plain
 }
+
+/**
+ * URL WebP untuk <img> aset statis di /images/ (PNG tetap dipakai untuk og:image
+ * dan tautan lama agar tidak ada URL gambar yang putus).
+ */
+export function webpSrc(src) {
+  const value = String(src || '')
+  if (value.startsWith('/images/') && value.toLowerCase().endsWith('.png')) {
+    return `${value.slice(0, -4)}.webp`
+  }
+  return value
+}

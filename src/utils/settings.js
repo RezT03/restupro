@@ -1,5 +1,6 @@
 import { inject, ref } from 'vue'
 import { publicApi } from './api'
+import { defaultPricelist, normalizePricelist } from '../../server/src/pricelist-data.js'
 
 export const SETTINGS_KEY = Symbol('restupro-settings')
 
@@ -27,6 +28,9 @@ export const defaultSettings = {
       url: 'https://www.tiktok.com/@restuprodctn',
     },
   ],
+  openingHours: '',
+  googleReviewUrl: '',
+  pricelist: defaultPricelist(),
 }
 
 const OFFICIAL_SOCIALS = [
@@ -63,6 +67,9 @@ export function normalizeSettings(input = {}) {
     else socials[index] = { ...socials[index], platform: official.platform, url: official.url }
   }
   merged.socials = socials
+  merged.openingHours = String(merged.openingHours || '')
+  merged.googleReviewUrl = String(merged.googleReviewUrl || '')
+  merged.pricelist = normalizePricelist(merged.pricelist)
 
   return merged
 }

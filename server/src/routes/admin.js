@@ -36,12 +36,30 @@ import {
   normalizeFolder,
   validateProject,
   validateSettings,
+  validateTestimonial,
 } from '../validation.js'
+import {
+  deleteTestimonial,
+  getTestimonialById,
+  insertTestimonial,
+  listTestimonials,
+  updateTestimonial,
+} from '../testimonials.js'
 import { processUpload } from '../image.js'
 import { uploadCategory, uploadMediaFiles } from '../upload.js'
+import { getWaClickStats } from '../wa-analytics.js'
 
 const router = Router()
 router.use(requireAuth)
+
+router.get(
+  '/analytics/wa',
+  asyncRoute(async (req, res) => {
+    const stats = await getWaClickStats({ days: req.query.days })
+    res.setHeader('Cache-Control', 'no-store')
+    res.json(stats)
+  }),
+)
 
 router.get(
   '/projects',
@@ -265,6 +283,45 @@ router.delete(
     const item = await findMedia(req.params.id)
     if (!item) return next(notFound('Media tidak ditemukan.'))
     await removeMedia(req.params.id)
+    res.json({ ok: true })
+  }),
+)
+
+router.get(
+  '/testimonials',
+  asyncRoute(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ items: await listTestimonials({ publishedOnly: false, limit: 500 }) })
+  }),
+)
+
+router.post(
+  '/testimonials',
+  asyncRoute(async (req, res) => {
+    const testimonial = validateTestimonial(req.body)
+    testimonial.id = newId()
+    await insertTestimonial(testimonial)
+    res.status(201).json({ item: testimonial })
+  }),
+)
+
+router.put(
+  '/testimonials/:id',
+  asyncRoute(async (req, res, next) => {
+    const existing = await getTestimonialById(req.params.id)
+    if (!existing) return next(notFound('Testimoni tidak ditemukan.'))
+    const updated = validateTestimonial(req.body, existing)
+    await updateTestimonial(req.params.id, updated)
+    res.json({ item: updated })
+  }),
+)
+
+router.delete(
+  '/testimonials/:id',
+  asyncRoute(async (req, res, next) => {
+    const existing = await getTestimonialById(req.params.id)
+    if (!existing) return next(notFound('Testimoni tidak ditemukan.'))
+    await deleteTestimonial(req.params.id)
     res.json({ ok: true })
   }),
 )

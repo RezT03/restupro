@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useSeo } from '@/utils/seo'
 import { useSettings, whatsappLink } from '@/utils/settings'
+import PageTrail from '@/components/PageTrail.vue'
 
 useSeo({
   title: 'Tentang Kami',
@@ -25,6 +26,12 @@ const wa = computed(() => whatsappLink(settings.value))
   <div class="about">
     <header class="about__hero">
       <div class="wrap">
+        <PageTrail
+          :items="[
+            { label: 'Beranda', to: { path: '/', hash: '#contact' } },
+            { label: 'Tentang Kami' },
+          ]"
+        />
         <p class="eyebrow" v-reveal>Tentang kami</p>
         <h1 class="display" v-reveal>
           Kami percaya acara yang baik dimulai dari persiapan yang rapi.

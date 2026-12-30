@@ -8,8 +8,16 @@ import {
   keywordLinks,
 } from '../areas'
 import { getService } from '../services'
+import { getRentalItem } from '../rental-items'
 
-const serviceSlugOf = (path) => String(path).replace('/layanan/', '')
+const isValidServicePath = (path) => {
+  const parts = String(path)
+    .replace(/^\/layanan\//, '')
+    .split('/')
+  if (parts.length === 1) return Boolean(getService(parts[0]) || getRentalItem(parts[0]))
+  if (parts.length === 2) return Boolean(getRentalItem(parts[0]) && getArea(parts[1]))
+  return false
+}
 
 describe('data wilayah', () => {
   it('memakai slug unik dan data wajib lengkap', () => {
@@ -31,18 +39,19 @@ describe('data wilayah', () => {
 
   it('menautkan layanan dan wilayah sekitar yang valid', () => {
     for (const item of AREA_OFFERINGS) {
-      expect(getService(serviceSlugOf(item.to))).toBeTruthy()
+      expect(isValidServicePath(item.to)).toBe(true)
     }
     for (const area of areas) {
       for (const item of area.keywords) {
-        expect(getService(serviceSlugOf(item.to))).toBeTruthy()
+        expect(isValidServicePath(item.to)).toBe(true)
+        expect(item.to).toMatch(new RegExp(`/${area.slug}$`))
       }
       for (const nearby of getNearbyAreas(area)) {
         expect(getArea(nearby.slug)).toBeTruthy()
       }
     }
     for (const item of keywordLinks('Wonosobo')) {
-      expect(getService(serviceSlugOf(item.to))).toBeTruthy()
+      expect(isValidServicePath(item.to)).toBe(true)
     }
   })
 

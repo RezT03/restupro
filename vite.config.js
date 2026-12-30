@@ -7,6 +7,8 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 const apiProxy = {
   '/api': { target: 'http://localhost:3510', changeOrigin: true },
   '/media': { target: 'http://localhost:3510', changeOrigin: true },
+  // Sitemap dibuat dinamis oleh Express, jadi ikut di-proxy saat mode dev.
+  '/sitemap.xml': { target: 'http://localhost:3510', changeOrigin: true },
 }
 
 // https://vite.dev/config/

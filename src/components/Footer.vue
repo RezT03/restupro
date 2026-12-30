@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { services } from '@/data/services'
+import { rentalItems } from '@/data/rental-items'
 import { useSettings, whatsappLink } from '../utils/settings'
 
 const { settings } = useSettings()
@@ -70,6 +71,7 @@ const primaryPhone = computed(
             <h3>Jelajahi</h3>
             <RouterLink to="/">Beranda</RouterLink>
             <RouterLink to="/layanan">Layanan</RouterLink>
+            <RouterLink to="/pricelist">Pricelist paket</RouterLink>
             <RouterLink to="/wilayah">Jangkauan wilayah</RouterLink>
             <RouterLink to="/project">Proyek</RouterLink>
             <RouterLink to="/about">Tentang kami</RouterLink>
@@ -93,13 +95,26 @@ const primaryPhone = computed(
           </div>
           <div>
             <h3>Terhubung</h3>
-            <a :href="wa" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+            <a
+              :href="wa"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-wa-placement="footer"
+              >WhatsApp ↗</a
+            >
             <a :href="instagramUrl" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
             <a :href="tiktokUrl" target="_blank" rel="noopener noreferrer">TikTok ↗</a>
             <a :href="`mailto:${settings.email}`">{{ settings.email }}</a>
           </div>
         </div>
       </div>
+
+      <nav class="footer__items" aria-label="Halaman perlengkapan per item">
+        <span>Sewa per item:</span>
+        <RouterLink v-for="item in rentalItems" :key="item.slug" :to="`/layanan/${item.slug}`">
+          {{ item.label }}
+        </RouterLink>
+      </nav>
 
       <div class="footer__bottom">
         <span>© {{ year }} PT Infinite Harmoni Creativa. Semua hak dilindungi.</span>

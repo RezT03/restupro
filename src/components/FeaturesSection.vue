@@ -25,7 +25,7 @@ const steps = [
   <section id="approach" class="section approach">
     <div class="wrap approach__grid">
       <div class="approach__panel" v-reveal>
-        <p class="eyebrow">02 / Cara kerja</p>
+        <p class="eyebrow">03 / Cara kerja</p>
         <h2 class="h2">Tidak cuma menyewakan alat. Kami ikut memastikan acara berjalan.</h2>
         <p class="lead">
           Prosesnya sederhana dan transparan. Anda tahu apa yang Anda dapat, kapan alat tiba, dan

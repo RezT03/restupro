@@ -9,6 +9,7 @@ import { useSeo, absoluteUrl, fitDescription } from '@/utils/seo'
 import MediaViewer from '@/components/MediaViewer.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import BlankThumbnail from '@/components/BlankThumbnail.vue'
+import PageTrail from '@/components/PageTrail.vue'
 
 const route = useRoute()
 const appState = useAppState()
@@ -205,7 +206,13 @@ watch(
     <template v-else-if="project">
       <header class="detail__header">
         <div class="wrap">
-          <RouterLink to="/project" class="detail__back">← Semua proyek</RouterLink>
+          <PageTrail
+            :items="[
+              { label: 'Beranda', to: { path: '/', hash: '#project' } },
+              { label: 'Proyek', to: '/project' },
+              { label: project.title },
+            ]"
+          />
           <p class="eyebrow">
             {{ project.category || 'Proyek'
             }}<span v-if="project.eventDate"> · {{ formatDate(project.eventDate) }}</span>

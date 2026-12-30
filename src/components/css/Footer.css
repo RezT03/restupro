@@ -125,6 +125,29 @@
   transform: translateX(3px);
 }
 
+.footer__items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 1.15rem;
+  padding-block: 1.4rem;
+  border-bottom: 1px solid var(--footer-line);
+  font-size: 0.8rem;
+}
+
+.footer__items > span {
+  color: var(--footer-muted);
+  font-weight: 600;
+}
+
+.footer__items a {
+  color: var(--footer-link);
+}
+
+.footer__items a:hover {
+  color: var(--brand);
+}
+
 .footer__bottom {
   display: flex;
   justify-content: space-between;

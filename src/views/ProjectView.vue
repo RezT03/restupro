@@ -4,6 +4,7 @@ import { useSeo } from '@/utils/seo'
 import { publicApi } from '@/utils/api'
 import { useAppState } from '@/utils/app-state'
 import ProjectCard from '@/components/ProjectCard.vue'
+import PageTrail from '@/components/PageTrail.vue'
 
 useSeo({
   title: 'Proyek',
@@ -78,6 +79,9 @@ onMounted(async () => {
   <div class="projects">
     <header class="projects__hero">
       <div class="wrap">
+        <PageTrail
+          :items="[{ label: 'Beranda', to: { path: '/', hash: '#project' } }, { label: 'Proyek' }]"
+        />
         <p class="eyebrow" v-reveal>Karya kami</p>
         <h1 class="display" v-reveal>
           Setiap acara punya cerita.<br /><em>Ini beberapa di antaranya.</em>
