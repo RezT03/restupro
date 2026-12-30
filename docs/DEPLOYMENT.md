@@ -89,12 +89,20 @@ Langkah umum:
    Aplikasi **selalu** memakai `public_html/dist/` sebagai satu-satunya root aset dan
    `public_html/dist/index.html` sebagai template SSR. Server tidak lagi membaca `index.html` yang
    dibongkar ke `public_html/` karena file bongkar lama berisi `<title>` dan canonical beranda.
+   Isi `dist/` cukup di-upload **apa adanya** — tidak perlu dibongkar atau dipindahkan.
    - Salin `docs/public_html.htaccess` ke **`public_html/.htaccess`**. File ini:
-     - melayani `/assets/...`, `/images/...`, `/robots.txt` langsung dari `dist/` tanpa mengubah URL;
-     - memblokir HTTP untuk `dist/ssr`, `server/`, `.env`, dump SQL, dan `package.json`;
-     - meneruskan semua halaman, `/api`, `/media`, dan `/sitemap.xml` ke Passenger/Express (SSR).
+     - menyajikan `/assets/...`, `/images/...` (termasuk `.webp`), `/favicon.ico`,
+       `/robots.txt` **langsung dari `dist/` oleh Apache**, tanpa mengubah URL dan tanpa
+       membongkar folder `dist/`;
+     - menambahkan cache panjang untuk aset ber-hash + kompresi teks, dan `no-cache` untuk HTML SSR;
+     - memblokir HTTP untuk `dist/ssr`, `server/`, `.env`, dump SQL, arsip, dan `package.json`;
+     - meneruskan semua halaman (`/`, `/layanan/...`, `/wilayah/...`, `/project/...`, `/pricelist`),
+       `/api`, `/media`, dan `/sitemap.xml` ke Passenger/Express (SSR).
        Gabungkan dengan blok "CLOUDLINUX PASSENGER CONFIGURATION" yang sudah ada; jangan hapus blok
        tersebut. **Hapus** aturan SPA catch-all lama (`RewriteRule . /index.html [L]`) bila ada.
+   - `docs/public_html-static.htaccess` disediakan **hanya untuk preview tanpa Node**. Mode itu
+     menghilangkan SSR (HTML pertama kosong, metadata per halaman hilang) dan mematikan `/api` +
+     `/admin`, jadi jangan dipakai di produksi.
    - **Wajib bersih-bersih sisa bongkar lama** di `/home/restupro/public_html/`:
      hapus `index.html`, `assets/`, `images/`, `ssr/`, `sitemap.xml` (file statis lama), serta file
      build lama lain di root `public_html/`. Kalau `public_html/index.html` masih ada, web server bisa

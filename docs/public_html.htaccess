@@ -1,89 +1,93 @@
 # ============================================================================
-#  Restu Production — /public_html/.htaccess (mode dist/ saja, tanpa bongkar)
+#  Restu Production — /public_html/.htaccess
+#  Mode: isi dist/ TIDAK dibongkar (dist/ dipakai apa adanya) + Node/Express
 # ============================================================================
-#  Prinsip kerja:
-#  - Isi dist/ TIDAK dibongkar ke public_html/. Yang di-upload hanya:
-#      public_html/dist/        (index.html + assets/ + images/ + ssr/entry-server.js)
-#      public_html/server/      (aplikasi Node/Express + node_modules + .env)
-#      public_html/.htaccess    (file ini)
-#  - File statis yang ada di public_html/dist/ (assets, images, favicon, robots.txt)
-#    di-rewrite internal ke /dist/... sehingga URL di browser tetap bersih
-#    (/assets/app.js, /images/hero.png, /robots.txt — bukan /dist/assets/...).
-#  - Semua halaman (/, /layanan/..., /wilayah/..., /project/...), /api/...,
-#    /media/..., dan /sitemap.xml diteruskan ke Passenger/Express agar:
-#      * di-render SSR dengan <title>, description, canonical, H1, dan JSON-LD
-#        yang unik per halaman;
-#      * alias mendapat redirect 301 ke URL canonical;
-#      * URL tidak dikenal mendapat HTTP 404 + noindex (bukan soft-404 200).
-#  - JANGAN pernah me-rewrite halaman ke /index.html atau /dist/index.html secara
-#    statis. File itu adalah template mentah berisi <title> dan canonical beranda
-#    dengan <div id="app"></div> kosong — inilah penyebab halaman /project tampil
-#    dengan judul/canonical beranda di Google.
+#  Struktur upload di hosting (persis seperti hasil `npm run build`):
 #
-#  Cara pasang:
-#  1. Upload folder dist/ utuh ke /public_html/dist/ (hasil `npm run build` terbaru).
-#  2. Upload folder server/ ke /public_html/server/ lengkap dengan:
-#       server/app.js
-#       server/package.json
-#       server/src/package.json      ({"type":"module"} — WAJIB ADA)
-#       server/src/...               (termasuk seo-pages.js, sitemap.js, app.js)
-#  3. Di terminal hosting:
-#       cd ~/public_html/server && npm install --omit=dev
-#  4. Salin file ini menjadi /public_html/.htaccess. Pertahankan blok
-#     "CLOUDLINUX PASSENGER CONFIGURATION" yang dibuat cPanel (bisa diletakkan
-#     tepat di bawah blok mod_rewrite ini). Hapus SPA catch-all lama seperti:
-#       RewriteRule . /index.html [L]
-#  5. HAPUS semua sisa file hasil bongkar lama di public_html/ agar tidak
-#     disajikan langsung oleh web server sebelum Node:
-#       public_html/index.html, public_html/assets/, public_html/images/,
-#       public_html/ssr/, public_html/sitemap.xml, public_html/vite.svg,
-#       public_html/favicon.ico, public_html/robots.txt (opsional; boleh dihapus
-#       karena sudah disajikan dari dist/robots.txt).
-#  6. Restart aplikasi Node:
-#       mkdir -p ~/public_html/server/tmp && touch ~/public_html/server/tmp/restart.txt
+#    public_html/
+#      .htaccess                  <- file ini
+#      dist/                      <- upload UTUH, jangan dibongkar/dipindah
+#        index.html               (template SSR: jangan diakses langsung)
+#        assets/
+#        images/                  (termasuk .webp)
+#        favicon.ico
+#        robots.txt
+#        ssr/entry-server.js      (hanya JS, dipakai proses Node)
+#      server/                    <- upload UTUH (src/package.json wajib ada)
+#
+#  Cara kerja:
+#  1. Aset statis disajikan LANGSUNG oleh Apache dari /dist/ tanpa mengubah URL
+#     publik: /assets/app.js -> /dist/assets/app.js, /images/hero.webp ->
+#     /dist/images/hero.webp, /robots.txt -> /dist/robots.txt. Apache yang
+#     mengirim file, jadi cepat dan tidak membebani proses Node.
+#  2. Semua HALAMAN (/, /layanan/..., /wilayah/..., /project/..., /pricelist),
+#     /api/..., /media/..., dan /sitemap.xml diteruskan ke Passenger/Express
+#     supaya di-render SSR: <title>, description, canonical, H1, dan JSON-LD
+#     unik per halaman, alias dapat 301, URL salah dapat 404 + noindex.
+#  3. JANGAN rewrite halaman ke /dist/index.html atau /index.html. File itu
+#     template mentah berisi <title>/canonical beranda dengan <div id="app">
+#     kosong — inilah penyebab halaman tampil "kosong" dan berjudul beranda
+#     di Google (soft-404).
+#
+#  Setelah upload (sekali saja):
+#    cd ~/public_html/server && npm install --omit=dev
+#    mkdir -p ~/public_html/server/tmp && touch ~/public_html/server/tmp/restart.txt
+#  Hapus sisa bongkar lama bila ada: public_html/index.html, public_html/assets/,
+#  public_html/images/, public_html/ssr/, public_html/sitemap.xml,
+#  public_html/vite.svg, public_html/favicon.ico, public_html/robots.txt.
 # ============================================================================
 
-# Jangan sajikan index.html secara otomatis saat direktori diminta — biarkan
-# request "/" diteruskan ke Passenger/Express untuk di-render SSR.
+# Jangan pernah menambah "index.html" otomatis pada URL direktori; biarkan "/"
+# diteruskan ke Express untuk di-render SSR.
 <IfModule mod_dir.c>
   DirectoryIndex disabled
+</IfModule>
+
+# Pastikan tipe MIME gambar modern dikenali (beberapa server lama belum punya).
+<IfModule mod_mime.c>
+  AddType image/webp .webp
+  AddType image/avif .avif
+  AddType application/manifest+json .webmanifest
 </IfModule>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # --- 1. Keamanan: blokir source server, dependency, dan file sensitif ---
-  RewriteRule ^(server|src|scripts|docs|e2e|node_modules|nodevenv|\.git)(/|$) - [F,L]
-  RewriteRule (^|/)(\.env|\.htaccess|\.htpasswd|package(-lock)?\.json) - [F,L]
-  RewriteRule \.(sql|log|bak|ini|sh|zip|tar|gz|rar|7z)$ - [F,L]
+  # --- 1. Keamanan: blokir source, dependency, dan file sensitif --------------
+  RewriteRule ^(server|src|scripts|docs|e2e|node_modules|nodevenv|\.git|\.github)(/|$) - [F,L]
+  RewriteRule (^|/)(\.env|\.htaccess|\.htpasswd|package(-lock)?\.json|composer\.(json|lock))$ - [F,L]
+  RewriteRule \.(sql|log|bak|ini|sh|zip|tar|gz|rar|7z|ini|conf|yml|yaml)$ - [F,L]
 
-  # Bundle SSR hanya untuk proses Node, tidak untuk browser.
+  # Bundle SSR & cache Vite hanya untuk proses Node, tidak untuk browser.
   RewriteRule ^(dist/)?ssr(/|$) - [F,L]
   RewriteRule ^(dist/)?\.vite(/|$) - [F,L]
 
-  # --- 2. URL mentah index.html / dist/ dialihkan ke beranda canonical ---
+  # --- 2. URL mentah template / folder dist dialihkan ke beranda canonical ---
   RewriteRule ^(dist/)?index\.html$ / [R=301,L]
   RewriteRule ^dist/?$ / [R=301,L]
 
-  # Jangan rewrite ulang request yang sudah berada di dalam /dist/ (hindari loop).
+  # Request yang sudah menyentuh /dist/ secara langsung: jangan di-rewrite lagi
+  # (mencegah loop). Jika filenya tidak ada, Apache mengembalikan 404.
   RewriteRule ^dist(/|$) - [L]
 
-  # --- 3. Sajikan aset statis langsung dari dist/ tanpa mengubah URL publik ---
-  # /assets/app.js     -> /dist/assets/app.js
-  # /images/hero.png   -> /dist/images/hero.png
-  # /robots.txt        -> /dist/robots.txt
-  # /favicon.ico       -> /dist/favicon.ico
+  # --- 3. Sajikan aset statis LANGSUNG dari dist/ (URL tetap bersih) ---------
+  # /assets/index-abc.js  -> /dist/assets/index-abc.js
+  # /images/hero.webp     -> /dist/images/hero.webp
+  # /favicon.ico          -> /dist/favicon.ico
+  # /robots.txt           -> /dist/robots.txt
   RewriteCond %{DOCUMENT_ROOT}/dist/$1 -f
   RewriteRule ^(.+)$ /dist/$1 [L]
 
-  # Selain file statis di atas, TIDAK ada rewrite lagi.
-  # Semua halaman (/layanan/sewa-sound-system/banjarnegara, /project, ...), /api,
-  # /media, dan /sitemap.xml otomatis ditangani Passenger -> server/app.js (SSR).
+  # --- 4. Sisanya = halaman dinamis -----------------------------------------
+  # Tidak ada rewrite lagi di sini. Semua yang tidak cocok dengan file di dist/
+  # (/layanan/sewa-sound-system/banjarnegara, /wilayah/banjarnegara, /project,
+  # /pricelist, /api/..., /media/..., /sitemap.xml) otomatis jatuh ke
+  # Passenger -> server/app.js sehingga SSR, 301 canonical, dan 404 asli aktif.
 </IfModule>
 
-# Blokir file sensitif tambahan jika web server melewati mod_rewrite.
-<FilesMatch "(^\.env|^\.ht|\.(sql|log|env|bak|ini|zip|tar|gz|rar|7z)$)">
+# Blokir file sensitif juga bila mod_rewrite dimatikan server.
+<FilesMatch "(^\.env|^\.ht|^package(-lock)?\.json$|\.(sql|log|env|bak|ini|zip|tar|gz|rar|7z|conf|yml|yaml)$)">
   Require all denied
 </FilesMatch>
 
@@ -92,6 +96,43 @@
   IndexIgnore *
 </IfModule>
 
-# BEGIN CLOUDLINUX PASSENGER CONFIGURATION (biarkan cPanel yang menulis/mengubah blok ini)
-# Jangan hapus PassengerEnabled on maupun PassengerAppRoot yang sudah ada di .htaccess asli.
+# --- 5. Cache browser (hanya aset ber-hash & gambar statis di dist/) --------
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/webp "access plus 6 months"
+  ExpiresByType image/png "access plus 6 months"
+  ExpiresByType image/jpeg "access plus 6 months"
+  ExpiresByType image/svg+xml "access plus 6 months"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+  # HTML hasil SSR tidak boleh di-cache lama (agar title/canonical selalu segar).
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  # Namenya sudah berisi hash build, aman di-cache selamanya.
+  <FilesMatch "\.(css|js|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Kompresi teks bila modul tersedia.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml
+  AddOutputFilterByType DEFLATE application/javascript application/json
+  AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# BEGIN CLOUDLINUX PASSENGER CONFIGURATION
+# Blok ini ditulis/diubah oleh cPanel — JANGAN dihapus. Contoh isinya:
+#   PassengerAppRoot "/home/USER/public_html/server"
+#   PassengerBaseURI "/"
+#   PassengerAppType node
+#   PassengerStartupFile "app.js"
+#   PassengerEnabled on
 # END CLOUDLINUX PASSENGER CONFIGURATION

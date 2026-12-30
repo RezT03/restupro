@@ -1,0 +1,73 @@
+# ============================================================================
+#  Restu Production — .htaccess mode STATIS SAJA (tanpa Node/Express)
+# ============================================================================
+#  KAPAN DIPAKAI: hanya untuk preview cepat atau kalau paket hosting memang
+#  tidak punya fitur Node.js.
+#
+#  KONSEKUENSI (penting, baca dulu):
+#   - Semua halaman dilayani dari dist/index.html apa adanya, jadi HTML pertama
+#     dari server hanya berisi <div id="app"></div> tanpa <title>, description,
+#     canonical, H1, dan JSON-LD per halaman. Itu merugikan SEO; halaman baru
+#     akan tampil sebagai soft-404 di Search Console.
+#   - /api/... dan /admin tidak berfungsi (login, media, proyek, pricelist,
+#     testimoni, statistik WA semuanya mati).
+#   - /sitemap.xml tidak tersedia (pindahkan docs/sitemap-static.xml bila perlu).
+#
+#  Untuk produksi gunakan docs/public_html.htaccess (dist + Node/Passenger).
+# ============================================================================
+<IfModule mod_dir.c>
+  DirectoryIndex index.html
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType image/webp .webp
+  AddType image/avif .avif
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Blokir file sensitif & arsip.
+  RewriteRule \.(sql|log|bak|ini|sh|zip|tar|gz|rar|7z|conf|yml|yaml)$ - [F,L]
+  RewriteRule ^(server|src|scripts|docs|node_modules|nodevenv|\.git)(/|$) - [F,L]
+
+  # Folder dist/ bisa tetap dipakai apa adanya: aset dilayani langsung.
+  RewriteRule ^(dist/)?ssr(/|$) - [F,L]
+  RewriteRule ^(dist/)?\.vite(/|$) - [F,L]
+
+  # Aset statis di dist/ (URL tetap bersih).
+  RewriteCond %{DOCUMENT_ROOT}/dist/$1 -f
+  RewriteRule ^(.+)$ /dist/$1 [L]
+
+  # Halaman lain -> template SPA dari dist/.
+  RewriteCond %{DOCUMENT_ROOT}/dist/index.html -f
+  RewriteRule ^ /dist/index.html [L]
+</IfModule>
+
+<FilesMatch "(^\.env|^\.ht|^package(-lock)?\.json$|\.(sql|log|env|bak|ini|zip|tar|gz|rar|7z|conf|yml|yaml)$)">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_autoindex.c>
+  IndexIgnore *
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/webp "access plus 6 months"
+  ExpiresByType image/png "access plus 6 months"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.(css|js|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
